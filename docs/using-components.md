@@ -142,8 +142,8 @@ place. Editing keeps the placeholders so components stay selectable. The
 choice is per user and is not saved on the template. The select lists the
 displays that use the template first and starts on one of them, and the
 full-width preview says so when no view is chosen. The preview loads only
-the stylesheets and scripts its new content needs and applies new
-`drupalSettings`. It re-fetches on filter submits, including Views with AJAX
+the stylesheets and scripts its new content needs, adds the import map entries
+its code components need, and applies new `drupalSettings`. It re-fetches on filter submits, including Views with AJAX
 turned on, and on pager and sort links. Other links in it are left to Canvas.
 
 **The View templates panel.** Creating, editing, duplicating and deleting

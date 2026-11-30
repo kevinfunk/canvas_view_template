@@ -156,6 +156,17 @@ final class ViewTemplateLivePreviewAssetsTest extends ViewTemplateKernelTestBase
   }
 
   /**
+   * The response always carries an import map, empty without code components.
+   *
+   * The script reads the key, and code components need their entries in it.
+   */
+  public function testImportMapKeyIsSent(): void {
+    $data = $this->fetch([]);
+    self::assertArrayHasKey('importMap', $data);
+    self::assertSame([], $data['importMap']);
+  }
+
+  /**
    * The page state isn't taken as exposed input or kept in the query.
    */
   public function testPageStateRemovedFromQuery(): void {

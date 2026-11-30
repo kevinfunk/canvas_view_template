@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\canvas_view_template\Controller;
 
+use Drupal\canvas\Render\ImportMapResponseAttachmentsProcessor;
 use Drupal\canvas_view_template\Entity\ViewTemplate;
 use Drupal\canvas_view_template\Preview\ViewTemplateLivePreview;
+use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Asset\AttachedAssets;
 use Drupal\Core\Asset\AssetResolverInterface;
@@ -13,6 +15,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\RenderContext;
+use Drupal\Core\Render\HtmlResponse;
 use Drupal\Core\Render\RendererInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -86,10 +89,31 @@ final class ViewTemplateLivePreviewController extends ControllerBase {
       'unavailable' => $built === NULL,
       'css' => $this->urls($css),
       'js' => $this->urls(\array_merge($header_js, $footer_js)),
+      'importMap' => self::importMapFrom($build['#attached'] ?? []) ?: new \stdClass(),
       'settings' => $settings ?: new \stdClass(),
     ]);
     $response->headers->set('Cache-Control', 'no-store, private');
     return $response;
+  }
+
+  /**
+   * The import map the rendered content asks for.
+   *
+   * Canvas's code components (islands) attach their scoped imports to the
+   * render array, and Canvas prints them as one `importmap` script in the page
+   * head. The preview page's own map covers only what the template's editor
+   * view placed, so the components that rows bring in need theirs sent along.
+   *
+   * @param array<string, mixed> $attachments
+   *   The render array's `#attached`.
+   *
+   * @return array<string, array<string, mixed>>
+   *   Canvas's `imports` and `scopes`, or an empty array.
+   */
+  public static function importMapFrom(array $attachments): array {
+    $tag = ImportMapResponseAttachmentsProcessor::buildHtmlTagForAttachedImportMaps((new HtmlResponse())->setAttachments($attachments));
+    $map = $tag === NULL ? [] : Json::decode((string) $tag['#value']);
+    return \is_array($map) ? $map : [];
   }
 
   /**

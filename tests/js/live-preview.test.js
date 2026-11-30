@@ -89,6 +89,8 @@ function setup(options) {
     frameElement: el('iframe'),
     addEventListener(type, fn, capture) { assert.strictEqual(capture, true); listeners[type] = fn; },
     drupalSettings,
+    // What the page's scripts have defined: Canvas's island element, or not.
+    customElements: { get: (name) => (options && options.islandDefined && name === 'canvas-island' ? class {} : undefined) },
     Drupal: {
       t: (s, a) => Object.keys(a || {}).reduce((r, k) => r.replace(k, a[k]), s),
       // Behaviors are attached one by one, so the whole page is not.
@@ -130,7 +132,7 @@ function setup(options) {
       preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } }, extra || {});
     return e;
   }
-  return { hint, edit, document, found, listeners, log, fetches, live, pagerLink, pathPagerLink, plainLink, queryLink, otherQuery, blank, form, apply, reset, text, event, notice, window };
+  return { head, hint, edit, document, found, listeners, log, fetches, live, pagerLink, pathPagerLink, plainLink, queryLink, otherQuery, blank, form, apply, reset, text, event, notice, window };
 }
 
 function respond(f, body, status) {
@@ -260,6 +262,46 @@ async function check(name, fn) {
     respond(s.fetches[0], { html: '', settings: { z: 1 } });
     await tick();
     assert.ok(used);
+  });
+
+  await check('an import map for the new content is added once, before the content', async () => {
+    const s = setup();
+    const map = { scopes: { '/island.js': { '@/components/commerce_library': '/library.js' } } };
+    s.listeners.click(s.event(s.pagerLink));
+    respond(s.fetches[0], { html: '<p>x</p>', css: [], js: [], settings: {}, importMap: map });
+    await tick(); await tick();
+    const maps = s.head.children.filter((c) => c.type === 'importmap');
+    assert.strictEqual(maps.length, 1);
+    assert.deepStrictEqual(JSON.parse(maps[0].textContent), map);
+    const added = s.log.findIndex((l) => l[0] === 'asset' && l[1] === undefined);
+    assert.ok(added >= 0 && added < s.log.indexOf('html'), 'the map goes in before the HTML');
+    s.listeners.click(s.event(s.pagerLink));
+    respond(s.fetches[1], { html: '<p>y</p>', css: [], js: [], settings: {}, importMap: map });
+    await tick(); await tick();
+    assert.strictEqual(s.head.children.filter((c) => c.type === 'importmap').length, 1, 'the same map is not added again');
+  });
+
+  await check('no import map is added when none is sent', async () => {
+    const s = setup();
+    s.listeners.click(s.event(s.pagerLink));
+    respond(s.fetches[0], { html: '<p>x</p>', css: [], js: [], settings: {}, importMap: {} });
+    await tick(); await tick();
+    assert.strictEqual(s.head.children.filter((c) => c.type === 'importmap').length, 0);
+  });
+
+  await check('the island script is not loaded again when its element is defined', async () => {
+    const hydration = '/modules/contrib/canvas/packages/astro-hydration/dist/hydration.js';
+    const defined = setup({ islandDefined: true });
+    defined.listeners.click(defined.event(defined.pagerLink));
+    respond(defined.fetches[0], { html: '<p>x</p>', css: [], js: [hydration, '/other.js'], settings: {} });
+    await tick(); await tick();
+    assert.deepStrictEqual(defined.log.filter((l) => l[0] === 'asset').map((l) => l[1]), ['/other.js']);
+
+    const fresh = setup();
+    fresh.listeners.click(fresh.event(fresh.pagerLink));
+    respond(fresh.fetches[0], { html: '<p>x</p>', css: [], js: [hydration + '?1.13.0'], settings: {} });
+    await tick(); await tick();
+    assert.deepStrictEqual(fresh.log.filter((l) => l[0] === 'asset').map((l) => l[1]), [hydration + '?1.13.0']);
   });
 
   await check('ordinary links not intercepted', async () => {

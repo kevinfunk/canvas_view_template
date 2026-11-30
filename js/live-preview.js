@@ -107,6 +107,36 @@
     }
   }
 
+  // Import maps already added, so an unchanged one is not added again.
+  var importMaps = {};
+
+  // The content's components import modules by bare names that the preview's
+  // own import map, built for the editor view, does not list. A later import
+  // map is merged in by the browser, and only counts for names no module has
+  // used yet, so it goes in before the content is inserted.
+  function addImportMap(map) {
+    if (!map || typeof map !== 'object' || !Object.keys(map).length) {
+      return;
+    }
+    var text = JSON.stringify(map);
+    if (importMaps[text]) {
+      return;
+    }
+    importMaps[text] = true;
+    var script = document.createElement('script');
+    script.type = 'importmap';
+    script.textContent = text;
+    document.head.appendChild(script);
+  }
+
+  // Canvas's script that defines the island element is already running in the
+  // preview, and defining it again throws.
+  function skipScript(url) {
+    return /\/hydration\.js(\?|$)/.test(url)
+      && !!window.customElements
+      && !!window.customElements.get('canvas-island');
+  }
+
   // Loads stylesheets and scripts the new content needs that the preview lacks.
   // Resolves once they are in, so the content never shows unstyled.
   function loadAssets(result) {
@@ -125,7 +155,7 @@
       document.head.appendChild(link);
     });
     (result.js || []).forEach(function (url) {
-      if (known('script[src]', 'src', url)) {
+      if (known('script[src]', 'src', url) || skipScript(url)) {
         return;
       }
       var script = document.createElement('script');
@@ -284,6 +314,7 @@
           initial = true;
         }
         applySettings(result.settings);
+        addImportMap(result.importMap);
         return loadAssets(result).then(function () {
           var settings = window.drupalSettings;
           var focus = rememberFocus();
