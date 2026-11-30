@@ -12,6 +12,7 @@ use Drupal\canvas_view_template\Entity\ViewTemplate;
 use Drupal\canvas_view_template\Plugin\Canvas\ComponentSource\ViewTemplatePlaceholder;
 use Drupal\canvas_view_template\Render\ViewRenderData;
 use Drupal\canvas_view_template\Render\ViewTemplateRenderer;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
@@ -44,6 +45,21 @@ final class ViewTemplateLifecycleTest extends CanvasKernelTestBase {
    * The marker component the site's own page template uses.
    */
   private const string MARKER_VERSION = '3b12c0b99a6caecc';
+
+  /**
+   * {@inheritdoc}
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    // Kernel tests keep every cache in memory, which installing a module
+    // empties when it rebuilds the container. A site keeps plugin definitions
+    // in the database through the install, so a list cached before it can be
+    // stale during it.
+    $definition = $container->getDefinition('cache.discovery');
+    $tags = $definition->getTags();
+    $tags['cache.bin'][0]['default_backend'] = 'cache.backend.database';
+    $definition->setTags($tags);
+  }
 
   /**
    * {@inheritdoc}

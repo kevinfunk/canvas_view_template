@@ -169,4 +169,11 @@ return [
     'replace' => 'if (FALSE) {',
     'tests' => [$kernel . 'ViewTemplateRendererTest.php'],
   ],
+  'install-leaves-source-list-stale' => [
+    'description' => "Installing no longer refreshes Canvas's cached list of sources.",
+    'file' => 'src/Hook/ViewTemplateInstallHooks.php',
+    'find' => '$this->componentSourceManager->clearCachedDefinitions();',
+    'replace' => '',
+    'tests' => [$kernel . 'ViewTemplateLifecycleTest.php'],
+  ],
 ];
