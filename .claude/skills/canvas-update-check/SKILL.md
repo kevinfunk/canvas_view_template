@@ -42,9 +42,9 @@ edit the config to match until you know why.
 ## 3. Run the suites
 
 Run the full kernel suite and the browser suite in the background, each
-writing to a file in the scratchpad, plus both Node stubs and phpcs. The
-commands are in `CLAUDE.md`. Compare against the last known numbers (kernel
-326 tests, browser 14); a drop in count is a finding. New deprecations from
+writing to a file in the scratchpad, plus the Node tests, the Unit tests and phpcs. The
+commands are in `CLAUDE.md`. Compare the test counts with the previous run (they
+only grow); a drop in count is a finding. New deprecations from
 Canvas are worth noting. Ones in this module's files are fixes.
 
 ## 4. Compare the component form copy
@@ -87,6 +87,7 @@ Only for what was actually checked. Replace the old version in:
 - `README.md`: the Requirements Canvas version.
 - `docs/canvas-coupling.md`: the panel paragraph that says the CSS was "last
   compared against", and the bullet that says the same of the form copy.
+- `tests/src/Unit/CanvasCopiesTest.php` (`COMPARED_AGAINST`).
 - `extension/app.css` (line 4) and `extension/dialog.css` (two places).
 - `src/Form/ViewTemplateComponentInstanceForm.php` (class docblock).
 - The coupling table rows, if a symbol was added, removed or renamed.

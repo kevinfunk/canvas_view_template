@@ -13,8 +13,8 @@ item (one result row of the View), feeding a nested `View item` a
 different item on each repetition. A
 view template can contain more than one `View repeater` — each is
 resolved independently, so a "2 featured cards, then the rest as a
-list" layout is just two repeaters with different `limit`/`offset`
-settings. A `View repeater` can't be placed inside another one (at any depth,
+list" layout is just two repeaters with different **Number of items** and
+**Offset** settings (0 or empty for **Number of items** means no limit). A `View repeater` can't be placed inside another one (at any depth,
 even with a container or `View condition` in between): the inner one would
 have no items of its own to repeat. The template can't be published until it is
 moved beside the first one, or `View item` and `View field` are used inside
@@ -91,16 +91,16 @@ in, it shows the "no results" content configured in the Views UI. Without a
 design an item yourself, put `View field` components inside the repeater
 instead (one per field, in a Row, Column or Container) and each repeated item
 shows its own value. A `View field` has the field to show, the element that
-wraps it (a heading level, paragraph, span, div or none) and whether to show
-the field's label. The view's own formatter does the output, so an image field
+wraps it (a heading level, paragraph, span, div or none) and its label: hidden,
+above the value, or inline beside it. The view's own formatter does the output, so an image field
 is an image. It needs a view whose Format uses the **Fields** row style, as
 only those have individual fields, and it shows nothing when the field is
 empty. Choosing a view under Page data, Preview with view, lets you pick the
 field from a list. Outside a repeater it shows the first item's value.
 
 **Result summary.** `View result summary` shows a line such as "Displaying 1
-- 10 of 54". Its **Format** is the text, using the same tokens as the Views
-"Result summary" area (`@start`, `@end`, `@total`, `@label`, `@per_page`,
+- 10 of 54". Its **Summary text** is the sentence, using the same tokens as the
+Views "Result summary" area (`@start`, `@end`, `@total`, `@label`, `@per_page`,
 `@current_page`, `@current_record_count` and `@page_count`), and **Element**
 is what wraps it. It shows nothing when the view has no results.
 
@@ -127,12 +127,17 @@ contents through it, for example `.cvt-item--first .card`. Give it your own
 `display` to make it a box. It is off by default, and the editor preview does
 not show it.
 
-A `View repeater`'s **page condition** ("Show on") gates the whole
-repeater on or off by pager page number, independent of its
-limit/offset — this is for layouts that need genuinely different
+A `View repeater`'s **Show on** setting, with its **Page number**, gates the
+whole repeater on or off by pager page number, independent of its **Number of
+items** and **Offset**. This is for layouts that need genuinely different
 behavior across pagination (e.g. featured content that should only ever
 appear on page 1), not just a different slice of the same page's items.
 
+**How many items are built.** A repeater's **Number of items** trims what it
+shows, not what the view loads. Views builds every row its own pager returns,
+and the module renders each of them for the repeaters and fields that need
+one. For a long listing, set the view's items per page (or its pager) instead
+of relying on the repeater's limit.
 
 **Previewing with real content.** In the editor's **Page data** panel,
 **Preview with view** picks a View display. The full-width preview (the eye
@@ -141,14 +146,17 @@ that display's page template, and its exposed filters and pager work in
 place. Editing keeps the placeholders so components stay selectable. The
 choice is per user and is not saved on the template. The select lists the
 displays that use the template first and starts on one of them, and the
-full-width preview says so when no view is chosen. The preview loads only
+full-width preview says so when no view is chosen or the chosen one cannot be
+shown (no access, a required contextual filter, a disabled display). Only
+page, block, embed and default displays can be previewed. The preview loads only
 the stylesheets and scripts its new content needs, adds the import map entries
-its code components need, and applies new `drupalSettings`. It re-fetches on filter submits, including Views with AJAX
-turned on, and on pager and sort links. Other links in it are left to Canvas.
+its code components need, and applies new `drupalSettings`. It re-fetches on
+filter submits, including Views with AJAX turned on, and on pager and sort
+links. Other links in it are left to Canvas.
 
 **The View templates panel.** Creating, editing, duplicating and deleting
 templates there needs the `administer view templates` permission. Each row shows which Views use the template
-("Used by Articles: Page and 2 more"), or "Not used". The row's menu has
+("Used by A: Page, B: Page, C: Page and 2 more"), or "Not used". The row's menu has
 **Duplicate**, which copies a template under a new label and machine name and
 opens the copy. The copy starts from what the editor shows, including changes
 that are not published yet, and starts unused: Views keep using the original

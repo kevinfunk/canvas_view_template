@@ -9,6 +9,16 @@ and makes it active, and moves placements if the component is replaced. Slot
 titles and descriptions are plain English for this reason: translated, the hash
 would depend on the interface language.
 
+To read the new hash, run this on a site that has the module, from the project
+root. It prints each component's stored hash and the one the code gives:
+
+```bash
+ddev drush ev 'foreach (\Drupal\canvas\Entity\Component::loadMultiple() as $c) { $s = $c->getComponentSource(); if (str_starts_with($s->getPluginId(), "canvas_view_template")) { echo $c->id() . " " . $c->getActiveVersion() . " " . $s->generateVersionHash() . "\n"; } }'
+```
+
+The slots and settings in the YAML must match the plugin as well; the drift
+test fails otherwise and prints the expected hash.
+
 Update hook numbers start at 10001 and go up by one. The module has no update
 hooks yet: the first one is added with the first component change after a site
 installs the module.

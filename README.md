@@ -35,7 +35,7 @@ module adds:
   - Containers shown only in some cases: `View condition` (when a condition
     is met) and `View no results` (when the view has no results).
   - Per-item components: `View repeater` (repeats its contents once per item,
-    with its own limit, offset and optional page condition, for example "only
+    with its own number of items, offset and optional page condition, for example "only
     on page 1"), `View item` (a single item, meant to be repeated), `View
     field` (one field of the current item) and `View item link` (a container
     linking its contents to the current item's page).
@@ -47,12 +47,14 @@ module adds:
 How each component behaves, and how to combine them, is in
 [Using the components](docs/using-components.md).
 
+It works with Canvas 1.13.x on Drupal 11.4 or later 11.x (see Requirements).
+
 ## Requirements
 
 This module requires the following modules:
 
 - [Views](https://www.drupal.org/docs/8/core/modules/views) (Drupal core)
-- [Canvas](https://www.drupal.org/project/canvas) 1.13.x, with Drupal 11.4.
+- [Canvas](https://www.drupal.org/project/canvas) 1.13.x, on Drupal 11.4 or later 11.x.
   The info file allows only `>=1.13, <1.14`, because this module uses Canvas
   internals that have no stability promise yet (see
   [Coupling to Canvas](docs/canvas-coupling.md)).
@@ -84,9 +86,7 @@ drush en canvas_view_template
 ```
 
 Enabling installs the module's Library components and the "View template"
-library folder. Older builds had update hooks up to 10017; they were removed
-before the first release, so there is no upgrade path from those builds:
-reinstall instead.
+library folder.
 
 ### Moving between environments (config sync)
 
@@ -104,23 +104,34 @@ template" folders or with components that differ from the code.
 
 ### Not an API for other modules
 
-The module's classes are `final` and it has no hooks, events or plugin types of
-its own for other modules to use. Customize with your own Canvas components, or
+The module's classes are not extension points, and it has no hooks, events or
+plugin types of its own for other modules to use. Customize with your own Canvas components, or
 with a theme override of `views-view--canvas-view-template.html.twig`.
 
 ## Configuration
 
 1. Enable the module.
-2. In the Canvas editor, open the **View templates** tool in the left
+2. Give the roles that build templates the **Administer view templates**
+   permission. It is restricted, because a template changes the markup of
+   every Views display that uses it. Without it the **View templates** tool
+   does not appear in the editor. These roles also need access to the Canvas
+   editor itself, which Canvas grants to people who can edit Canvas pages or
+   hold one of its own administer permissions.
+3. In the Canvas editor, open the **View templates** tool in the left
    rail (`/canvas/app/view_templates`) and choose **New view template**.
-   Give it a label and you'll be taken straight into the editor.
-3. In the editor, drag in `View rows` (required for the rows to
-   render), and optionally `View exposed filters`, `View pager`, or one
-   or more `View repeater` components (each with a `View item` placed
-   inside).
-4. Edit the View you want to template, and under its display's
+   Give it a label (the machine name is filled in from it) and you'll be taken
+   straight into the editor.
+4. In the editor, drag components in from the Library, where they are in the
+   "View template" folder. Use `View rows` to show the items as the view
+   formats them (at most one per template), or a `View repeater` with a
+   `View item` inside to lay out each item yourself. Optionally add `View
+   exposed filters` and `View pager`. Publish the template: the site renders
+   the published version, and unpublished changes only show in the previews.
+5. Edit the View you want to template, and under its display's
    **Format**, choose **Canvas view template**. Select the view
-   template you built, and optionally a **Page template** override.
+   template you built, and optionally a **Page template** override. Choosing
+   a template is part of editing the View, so it needs Views' own permission,
+   not the one above.
 
 The components, conditions, previews and the View templates panel are described
 in [Using the components](docs/using-components.md).
@@ -157,10 +168,23 @@ removed in the same import, and is refused when the import keeps them.
   Preview with view, to pick the field from a list.
 - **`View header`, `View footer`, `View more link` or `View attachments` show
   nothing.** The view has to have them turned on in its own settings.
+- **I changed a template, but the site looks the same.** The site shows the
+  published version. Publish the template in the Canvas editor; the preview
+  shows the draft.
 - **A template cannot be deleted.** Displays still use it. Choose another
   template in their Format settings first.
+- **A display shows its normal Views markup, not the template.** Its template
+  is disabled or missing (for example after a config import that removed it).
+  The site log has a warning naming the view and template. Choose another
+  template in the display's Format settings, or restore the missing one by
+  importing its config again. Nothing stops a config import from removing a
+  template a display still names.
+- **The preview shows placeholders, not content.** The view chosen under Page
+  data, Preview with view, cannot be shown: you may not have access to it, it
+  may need a contextual filter, or it is disabled. Only page, block, embed and
+  default displays can be previewed. Choose another display there.
 - **The module will not install: Canvas version.** It supports only Canvas
-  1.13.x.
+  1.13.x. Install that with `composer require drupal/canvas:~1.13.0`.
 
 ## Known limitations
 
@@ -170,7 +194,7 @@ removed in the same import, and is refused when the import keeps them.
   entity types, with no extension point for a third. View templates get
   their own **View templates** tool in the editor's left rail instead
   (a Canvas page extension, `canvas_view_template.canvas_extension.yml`),
-  styled to match, which lists, creates and deletes them and opens
+  styled to match, which lists, creates, edits, duplicates and deletes them and opens
   Canvas's real, generic editor for the actual visual building. There is
   no separate Drupal admin listing.
 - **It extends Canvas classes marked `@internal`**, and the component settings

@@ -1,9 +1,22 @@
 # Testing and CI
 
+Run every command from the project root. The PHP commands go through
+`ddev exec`; the Node tests run on the host. The paths assume the module is in
+`web/modules/custom/canvas_view_template`; for a Composer-installed copy use
+`web/modules/contrib/canvas_view_template`.
+
 Kernel tests (fast, no browser):
 
 ```bash
-vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/Kernel
+ddev exec vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/Kernel
+```
+
+The unit tests are in `tests/src/Unit`; they do not need a browser. One of them,
+`CanvasCopiesTest::testRowMenuCssCopyIsCurrent`, is skipped, not failed, where
+Canvas's UI is not built (`ui/dist`), so it checks nothing there:
+
+```bash
+ddev exec vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/Unit
 ```
 
 Browser tests drive the Canvas editor in a real browser: the view select in
@@ -16,12 +29,15 @@ add-on the environment is already set up:
 ddev exec "vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/FunctionalJavascript"
 ```
 
-The two scripts (`js/live-preview.js`, `js/style-options.js`) also have
-dependency-free Node tests against a small DOM stub. They need only Node:
+The scripts in `js/` and the panel in `extension/` also have dependency-free
+Node tests against a small DOM stub. They need only Node 24 and run on the host:
 
 ```bash
-node tests/js/live-preview.test.js
-node tests/js/style-options.test.js
+node web/modules/custom/canvas_view_template/tests/js/live-preview.test.js
+node web/modules/custom/canvas_view_template/tests/js/style-options.test.js
+node web/modules/custom/canvas_view_template/tests/js/panel.test.mjs
+node web/modules/custom/canvas_view_template/tests/js/panel-smoke.test.mjs
+node web/modules/custom/canvas_view_template/tests/js/dialog.test.mjs
 ```
 
 ## Development checks
@@ -31,11 +47,11 @@ PHPUnit tests. The same checks run locally:
 
 ```bash
 # Coding standards (Drupal and DrupalPractice, see phpcs.xml.dist)
-vendor/bin/phpcs --standard=web/modules/custom/canvas_view_template/phpcs.xml.dist web/modules/custom/canvas_view_template
+ddev exec vendor/bin/phpcs --standard=web/modules/custom/canvas_view_template/phpcs.xml.dist web/modules/custom/canvas_view_template
 
 # Static analysis: level 6, with the findings that exist today in
 # phpstan-baseline.neon so that only new ones fail
-vendor/bin/phpstan analyze -c web/modules/custom/canvas_view_template/phpstan.neon
+ddev exec vendor/bin/phpstan analyze -c web/modules/custom/canvas_view_template/phpstan.neon --memory-limit=1G
 ```
 
 What `phpstan-baseline.neon` holds: 39 entries, 21 in `src/` and 18 in tests.
@@ -43,9 +59,10 @@ In `src/`:
 - Views types that differ from runtime: `ViewExecutable::$total_rows`, `$filter`,
   `$pager` and `$display_handler`, and `ResultRow::$_entity`, are declared
   non-nullable but can be unset.
-- Missing array shapes: `buildOptionsForm()` and `summaryTitle()` in the style
-  plugin have no declared types, and each component's
-  `getDefaultExplicitInput()` returns a shape wider than Canvas's interface.
+- Missing array shapes: `buildOptionsForm()`, `submitOptionsForm()` and
+  `summaryTitle()` in the style plugin have no declared types, and
+  `getDefaultExplicitInput()` of the Condition, Feed icons, Field, Item link,
+  Summary and Title sources returns a shape wider than Canvas's interface.
 - `DependencySerializationTrait` does not support private or read-only
   properties, so the access handler's are flagged.
 - Two `\Drupal` calls in `ViewTemplateField` that cannot be injected.
@@ -54,12 +71,12 @@ In `src/`:
 
 In the tests the entries are mostly narrow types in Canvas and core APIs, such
 as `AccessResultInterface::getReason()` (it exists only on the forbidden
-result) and Canvas's client-model array shape. These are real gaps in typing,
-not hidden bugs, but each is a place where a stricter type could be added. A
-new finding fails the check, and fixing one means deleting its entry.
+result) and Canvas's client-model array shape. A new finding fails the check,
+and fixing one means deleting its entry.
 
-The spell check reads `.cspell-project-words.txt`; add project-specific words
-there, one per line.
+The pipeline also runs cspell and eslint, which the DDEV project does not
+have. The spell check reads `.cspell-project-words.txt` (one word per line);
+`.eslintrc.json` tells the eslint job which files are ES modules.
 
 ## Drupal 12
 
@@ -71,7 +88,7 @@ once a Canvas release supports Drupal 12, then run the suites on Drupal 12.
 The kernel suite has been run on Drupal 12.0.0-beta2 in a separate copy of the
 site, with Canvas 1.13's core constraint overridden and two patches to Canvas:
 its test base class and its install hooks, which Drupal 12 does not accept.
-All 399 tests passed. Two things in the output are Canvas's, not this module's: its install
+All of them passed. Two things in the output are Canvas's, not this module's: its install
 hooks, and a PHP warning where Canvas unsets `$typedData` on its entities.
 Browser tests were not run. A failure on Drupal 12 may be Canvas's, so check
 which side it is on first.
@@ -102,7 +119,7 @@ ddev exec php web/modules/custom/canvas_view_template/tests/mutation/run.php
 ddev exec php web/modules/custom/canvas_view_template/tests/mutation/run.php --only=rowset-ignores-limit
 ```
 
-`tests/mutation/mutants.php` lists 21 changes, each with what it breaks and
+`tests/mutation/mutants.php` lists 49 changes, each with what it breaks and
 the test files that must fail. Examples: a repeater ignoring its limit, a
 delete lock that never forbids, a duplicate route without its CSRF token, and
 Canvas's schema not being told about this module's sources.
@@ -112,9 +129,9 @@ Canvas's schema not being told about this module's sources.
 - The runner first runs each test file unchanged and stops if one fails.
 - It stops if a change no longer matches its file, so a refactor cannot leave a
   change silently unapplied. Update `mutants.php` then.
-- A change that no test fails on "survived": a test is missing. The script exits
-  with 1.
-- It takes about 20 minutes, and edits module files while it runs (it puts them
+- A change that no test fails on "survived": a test is missing. One whose tests
+  crash without a result is "inconclusive". Either makes the script exit 1.
+- It takes a long time, and edits module files while it runs (it puts them
   back, also when interrupted). Do not run it next to other test runs, and
   check `git status` afterwards. It is not part of the pipeline.
 
@@ -125,11 +142,12 @@ check on behaviour that matters should come with one.
 
 `.gitlab-ci.yml` uses the drupal.org GitLab templates (phpcs, phpstan, PHPUnit
 with the kernel and browser tests, and the lint jobs) on the current and next
-minor core. It adds one job, `node tests`, which runs the four Node tests on
-Node 24 and fails the pipeline. `.eslintrc.json` tells the templates' eslint job
+minor core. It adds two jobs: `node tests`, which runs the five Node tests on
+Node 24 and fails the pipeline, and `phpunit slow`, described below. `.eslintrc.json` tells the templates' eslint job
 that `extension/*.js` are ES modules and `tests/js` runs in Node; without it
 core's config reads them as scripts and reports a parse error on `import`.
 `CanvasCopiesTest` compares against the Canvas that `composer` installs there.
+Its CSS check is skipped where Canvas's UI is not built.
 
 The timing and memory tests (`ViewTemplateRenderCostTest`,
 `ViewTemplateScaleTest`, group `canvas_view_template_slow`) depend on how busy

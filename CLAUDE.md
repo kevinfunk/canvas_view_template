@@ -16,22 +16,27 @@ ddev mutagen sync                       # after edits, before running anything
 ddev drush cr
 
 ddev exec vendor/bin/phpcs --standard=web/modules/custom/canvas_view_template/phpcs.xml.dist web/modules/custom/canvas_view_template
+ddev exec vendor/bin/phpstan analyze -c web/modules/custom/canvas_view_template/phpstan.neon --memory-limit=1G
 ddev exec vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/Kernel
+ddev exec vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/Unit
 ddev exec "vendor/bin/phpunit -c web/core/phpunit.xml.dist web/modules/custom/canvas_view_template/tests/src/FunctionalJavascript"
 node web/modules/custom/canvas_view_template/tests/js/live-preview.test.js
 node web/modules/custom/canvas_view_template/tests/js/style-options.test.js
 node web/modules/custom/canvas_view_template/tests/js/panel.test.mjs
 node web/modules/custom/canvas_view_template/tests/js/panel-smoke.test.mjs
+node web/modules/custom/canvas_view_template/tests/js/dialog.test.mjs
 ```
 
-- The full kernel suite takes 10 to 15 minutes. Run it in the background,
+- The full kernel suite takes a long time (each kernel test runs in its own
+  process). Run it in the background,
   write its output to a file, and read the file when it finishes. Do not run
   two copies at once.
-- One check that no test covers: every component's stored hash must equal the
-  one Canvas computes.
+- One check the tests cannot make: on a real site, every component's stored
+  hash must equal the one Canvas computes. The tests only check the shipped
+  config, not a site that updated.
 
   ```bash
-  ddev drush ev 'foreach (\Drupal\canvas\Entity\Component::loadMultiple() as $c) { $s = $c->getComponentSource(); if (!str_starts_with($s->getPluginId(), "canvas_view_template")) continue; $n = ($n ?? 0) + 1; if ($c->getActiveVersion() !== $s->generateVersionHash()) { echo $c->id() . " mismatch\n"; } } echo "checked " . ($n ?? 0) . "\n";'
+  ddev drush ev 'foreach (\Drupal\canvas\Entity\Component::loadMultiple() as $c) { $s = $c->getComponentSource(); if (!str_starts_with($s->getPluginId(), "canvas_view_template")) continue; $n = ($n ?? 0) + 1; if ($c->getActiveVersion() !== $s->generateVersionHash()) { echo $c->id() . " has " . $c->getActiveVersion() . ", should be " . $s->generateVersionHash() . "\n"; } } echo "checked " . ($n ?? 0) . "\n";'
   ```
 
   It must print `checked 16` and no mismatches.
@@ -72,15 +77,16 @@ node web/modules/custom/canvas_view_template/tests/js/panel-smoke.test.mjs
 - Every concrete kernel test class carries `#[RunTestsInSeparateProcesses]`.
   PHPUnit does not inherit it from `ViewTemplateKernelTestBase`, and Drupal 12
   throws without it.
-- Kernel tests extend `ViewTemplateKernelTestBase`. Use its helpers
+- Kernel tests extend `ViewTemplateKernelTestBase` (the two that start without
+  the module, `ViewTemplateLifecycleTest` and `ViewTemplateWithoutDevModeTest`,
+  extend Canvas's base). Use its helpers
   (`treeItem()`, `placeholderItem()`, `renderWithData()`,
   `createPageVariant()`, `installNodeSupport()`) before writing a new builder.
 - `render()` takes the template and one `ViewRenderData`. The one collector,
   `ViewRenderDataCollector`, builds it for the front end and for both previews.
-- Keep strict config schema on in tests. The exceptions are
-  `ViewTemplateWithoutDevModeTest` and `ViewTemplateComponentUpdaterTest`,
-  which turn it off on purpose and say why. phpcs flags any other test that
-  does.
+- Keep strict config schema on in tests. The one exception is
+  `ViewTemplateComponentUpdaterTest`, which turns it off on purpose and says
+  why. phpcs flags any other test that does.
 
 ## The panel's scripts
 
