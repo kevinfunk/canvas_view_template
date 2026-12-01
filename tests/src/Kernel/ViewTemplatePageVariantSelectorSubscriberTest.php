@@ -100,6 +100,32 @@ final class ViewTemplatePageVariantSelectorSubscriberTest extends ViewTemplateKe
   }
 
   /**
+   * A disabled page template is not used, as for Canvas's own pages.
+   */
+  public function testDisabledPageVariantIsIgnored(): void {
+    $variant = $this->createPageVariant('disabled_override', 'Disabled override');
+    $variant->disable()->save();
+    $this->createStyledView('disabled_view', 'disabled_override');
+    $event = $this->dispatchFor('disabled_view');
+
+    self::assertSame('block_page', $event->getPluginId());
+    self::assertArrayNotHasKey(CanvasPageVariant::VARIANT_ID_KEY, $event->getPluginConfiguration());
+  }
+
+  /**
+   * On an admin route the display's page template is not applied.
+   */
+  public function testAdminRoutesAreLeftAlone(): void {
+    $this->createPageVariant('full_override', 'Full override');
+    $this->createStyledView('admin_view', 'full_override');
+
+    self::assertSame('full_override', $this->dispatchFor('admin_view')->getPluginConfiguration()[CanvasPageVariant::VARIANT_ID_KEY]);
+    $event = $this->dispatchFor('admin_view', ['_admin_route' => TRUE]);
+    self::assertNotSame(CanvasPageVariant::PLUGIN_ID, $event->getPluginId());
+    self::assertArrayNotHasKey(CanvasPageVariant::VARIANT_ID_KEY, $event->getPluginConfiguration());
+  }
+
+  /**
    * The editor's preview uses the page template of the previewed display.
    */
   public function testEditorPreviewUsesChosenDisplaysPageTemplate(): void {
@@ -128,12 +154,17 @@ final class ViewTemplatePageVariantSelectorSubscriberTest extends ViewTemplateKe
 
   /**
    * Dispatches a page-display-variant selection event for the given view.
+   *
+   * @param string $view_id
+   *   The View id.
+   * @param array<string, mixed> $route_options
+   *   Options of the route, such as `_admin_route`.
    */
-  private function dispatchFor(string $view_id): PageDisplayVariantSelectionEvent {
+  private function dispatchFor(string $view_id, array $route_options = []): PageDisplayVariantSelectionEvent {
     $route = new Route('/' . $view_id, [
       'view_id' => $view_id,
       'display_id' => 'page_1',
-    ]);
+    ], [], $route_options);
     $route_match = new RouteMatch('view.' . $view_id . '.page_1', $route);
     $event = new PageDisplayVariantSelectionEvent('initial_plugin_id', $route_match);
     $this->container->get('event_dispatcher')->dispatch($event, RenderEvents::SELECT_PAGE_DISPLAY_VARIANT);

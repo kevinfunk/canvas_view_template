@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\canvas_view_template\Render;
 
 use Drupal\canvas_view_template\Plugin\Canvas\ComponentSource\ViewTemplateSummary;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\views\ViewExecutable;
 
 /**
@@ -20,19 +21,19 @@ final class ViewResultSummary {
   /**
    * The tokens a summary's format can use, with what each means.
    *
-   * @return array<string, string>
+   * @return array<string, \Drupal\Core\StringTranslation\TranslatableMarkup>
    *   Descriptions, keyed by token.
    */
   public static function tokens(): array {
     return [
-      '@start' => 'the first item shown on this page',
-      '@end' => 'the last item shown on this page',
-      '@total' => 'the total number of items',
-      '@label' => 'the name of the view',
-      '@per_page' => 'the number of items per page',
-      '@current_page' => 'the current page number',
-      '@current_record_count' => 'the number of items on this page',
-      '@page_count' => 'the number of pages',
+      '@start' => new TranslatableMarkup('the first item shown on this page'),
+      '@end' => new TranslatableMarkup('the last item shown on this page'),
+      '@total' => new TranslatableMarkup('the total number of items'),
+      '@label' => new TranslatableMarkup('the name of the view'),
+      '@per_page' => new TranslatableMarkup('the number of items per page'),
+      '@current_page' => new TranslatableMarkup('the current page number'),
+      '@current_record_count' => new TranslatableMarkup('the number of items on this page'),
+      '@page_count' => new TranslatableMarkup('the number of pages'),
     ];
   }
 
@@ -49,11 +50,7 @@ final class ViewResultSummary {
       if (($item['component_id'] ?? NULL) !== ViewTemplateRenderer::VIEW_SUMMARY_COMPONENT_ID) {
         continue;
       }
-      $inputs = $item['inputs'] ?? [];
-      if (\is_string($inputs)) {
-        $inputs = \json_decode($inputs, TRUE);
-      }
-      $format = \is_array($inputs) ? ($inputs[ViewTemplateSummary::INPUT_FORMAT] ?? ViewTemplateSummary::DEFAULT_FORMAT) : ViewTemplateSummary::DEFAULT_FORMAT;
+      $format = TreeItemInputs::of($item)[ViewTemplateSummary::INPUT_FORMAT] ?? ViewTemplateSummary::DEFAULT_FORMAT;
       if (!\is_string($format)) {
         $format = ViewTemplateSummary::DEFAULT_FORMAT;
       }

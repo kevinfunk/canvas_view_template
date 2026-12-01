@@ -480,6 +480,8 @@ final class ViewTemplateRendererTest extends ViewTemplateKernelTestBase {
     self::assertStringNotContainsString('ROW_A', $rendered);
     self::assertStringNotContainsString('ROW_E', $rendered);
     self::assertSame(3, \substr_count($rendered, 'cvt-item '));
+    // The wrapper brings the stylesheet that gives it no box.
+    self::assertContains('canvas_view_template/item', $result['#attached']['library'] ?? []);
   }
 
   /**

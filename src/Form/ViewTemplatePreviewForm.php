@@ -97,9 +97,10 @@ final class ViewTemplatePreviewForm extends FormBase {
   /**
    * The Views displays that can be previewed, labelled "View: Display".
    *
-   * Sorted by label, omitting the default display of a View that has others,
-   * and marking displays using this template. Not grouped: Canvas's select
-   * sends the group's label, not the value.
+   * Sorted by label with the displays using this template first and marked,
+   * omitting the default display of a View that has others and any display
+   * that is switched off. Not grouped: Canvas's select sends the group's
+   * label, not the value.
    *
    * @param string|null $template_id
    *   The view template being edited.
@@ -115,8 +116,10 @@ final class ViewTemplatePreviewForm extends FormBase {
     foreach ($this->entityTypeManager->getStorage('view')->loadByProperties(['status' => TRUE]) as $view) {
       $displays = [];
       foreach ($view->get('display') as $display_id => $display) {
-        // Only displays that render a listing.
+        // Only displays that render a listing, and that are switched on: a
+        // disabled one is never rendered, so choosing it would be ignored.
         if (\in_array($display['display_plugin'] ?? '', ViewTemplatePreviewSelection::PREVIEWABLE_DISPLAY_PLUGINS, TRUE)
+          && ($display['display_options']['enabled'] ?? TRUE) !== FALSE
           && $this->usage->canSee((string) $view->id(), (string) $display_id, $this->currentUser)) {
           $displays[$display_id] = $display;
         }
@@ -130,15 +133,18 @@ final class ViewTemplatePreviewForm extends FormBase {
       }
     }
     \asort($options, SORT_NATURAL | SORT_FLAG_CASE);
-    if ($template_id !== NULL) {
-      foreach ($this->usage->displaysUsing($template_id) as $display) {
-        $key = $display['view'] . '/' . $display['display'];
-        if (isset($options[$key])) {
-          $options[$key] = $this->t('@label (uses this template)', ['@label' => $options[$key]]);
-        }
+    if ($template_id === NULL) {
+      return $options;
+    }
+    // The displays using this template go first, each sorted by label.
+    $using = [];
+    foreach ($this->usage->displaysUsing($template_id) as $display) {
+      $key = $display['view'] . '/' . $display['display'];
+      if (isset($options[$key])) {
+        $using[$key] = $this->t('@label (uses this template)', ['@label' => $options[$key]]);
       }
     }
-    return $options;
+    return \array_replace($using, $options, $using);
   }
 
 }

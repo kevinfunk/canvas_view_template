@@ -284,6 +284,9 @@ final class ViewTemplateFieldTest extends ViewTemplateKernelTestBase {
     self::assertSame('title', $form[ViewTemplateField::INPUT_FIELD]['#default_value']);
     self::assertSame('select', $form[ViewTemplateField::INPUT_ELEMENT]['#type']);
     self::assertSame('select', $form[ViewTemplateField::INPUT_LABEL]['#type']);
+    // The settings explain themselves: what None does, and that labels hide.
+    self::assertStringContainsString('None leaves it', (string) $form[ViewTemplateField::INPUT_ELEMENT]['#description']);
+    self::assertStringContainsString('Hidden unless you change it', (string) $form[ViewTemplateField::INPUT_LABEL]['#description']);
     // Custom names would not survive the client's form serialization.
     foreach ([ViewTemplateField::INPUT_FIELD, ViewTemplateField::INPUT_ELEMENT, ViewTemplateField::INPUT_LABEL] as $key) {
       self::assertArrayNotHasKey('#name', $form[$key]);

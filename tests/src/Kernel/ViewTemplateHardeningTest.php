@@ -284,6 +284,71 @@ final class ViewTemplateHardeningTest extends ViewTemplateKernelTestBase {
   }
 
   /**
+   * The select lists displays using the template first, and no disabled one.
+   */
+  public function testPreviewSelectListsUsingDisplaysFirst(): void {
+    $template = $this->createTemplate('order_template', []);
+    $this->createView('zebra_view', 'order_template');
+    $this->createView('alpha_view', NULL);
+    $alpha = View::load('alpha_view');
+    self::assertNotNull($alpha);
+    $displays = $alpha->get('display');
+    foreach (['page_on' => TRUE, 'page_off' => FALSE] as $id => $enabled) {
+      $displays[$id] = [
+        'display_plugin' => 'page',
+        'id' => $id,
+        'display_title' => $id,
+        'display_options' => ['path' => $id, 'enabled' => $enabled],
+      ];
+    }
+    $alpha->set('display', $displays)->save();
+
+    $form = $this->container->get('form_builder')->getForm(ViewTemplatePreviewForm::class, $template);
+    $options = $form[ViewTemplatePreviewForm::FIELD]['#options'];
+
+    // The template's display comes first though its label sorts last, the
+    // others follow, and the disabled display is not offered.
+    self::assertSame(['zebra_view/default', 'alpha_view/page_on'], \array_values(\array_filter(\array_keys($options), static fn (string $key): bool => \str_starts_with($key, 'zebra_view') || \str_starts_with($key, 'alpha_view'))));
+    self::assertStringContainsString('(uses this template)', (string) $options['zebra_view/default']);
+    self::assertArrayNotHasKey('alpha_view/page_off', $options);
+  }
+
+  /**
+   * Only enabled displays that list content can be previewed with.
+   *
+   * A feed or an attachment has no page to show, and a disabled display is
+   * not rendered by Views, so none of them may become the preview.
+   */
+  public function testOnlyEnabledListingDisplaysCanBePreviewed(): void {
+    $display = static fn (string $plugin, array $options = []): array => [
+      'display_plugin' => $plugin,
+      'id' => $plugin,
+      'display_title' => $plugin,
+      'display_options' => $options,
+    ];
+    View::create([
+      'id' => 'preview_kinds',
+      'label' => 'Preview kinds',
+      'base_table' => 'node_field_data',
+      'display' => [
+        'default' => $display('default'),
+        'page_1' => $display('page', ['path' => 'kinds']),
+        'block_1' => $display('block'),
+        'feed_1' => $display('feed', ['path' => 'kinds.xml']),
+        'attachment_1' => $display('attachment'),
+        'page_off' => $display('page', ['path' => 'off', 'enabled' => FALSE]),
+      ],
+    ])->save();
+
+    foreach (['default', 'page_1', 'block_1'] as $id) {
+      self::assertTrue(ViewTemplatePreviewSelection::exists('preview_kinds', $id), $id);
+    }
+    foreach (['feed_1', 'attachment_1', 'page_off', 'missing_display'] as $id) {
+      self::assertFalse(ViewTemplatePreviewSelection::exists('preview_kinds', $id), $id);
+    }
+  }
+
+  /**
    * The editor preview varies by user, is not cached, and warns about misuse.
    */
   public function testPreviewCacheabilityAndWarning(): void {

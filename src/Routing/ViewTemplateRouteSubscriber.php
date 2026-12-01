@@ -54,9 +54,11 @@ final class ViewTemplateRouteSubscriber extends RouteSubscriberBase {
       if (\in_array(ViewTemplate::ENTITY_TYPE_ID, $allowed, TRUE)) {
         continue;
       }
+      // Canvas writes `(a|b)`; a bare `a|b` would become an unbalanced pattern.
+      $wrapped = \str_starts_with($requirement, '(') && \str_ends_with($requirement, ')');
       $route->setRequirement(
         'canvas_config_entity_type_id',
-        \rtrim($requirement, ')') . '|' . ViewTemplate::ENTITY_TYPE_ID . ')',
+        ($wrapped ? \substr($requirement, 0, -1) : '(' . $requirement) . '|' . ViewTemplate::ENTITY_TYPE_ID . ')',
       );
     }
   }

@@ -149,8 +149,9 @@ final class ViewTemplateSummaryTest extends ViewTemplateKernelTestBase {
     $form = $this->source->buildComponentInstanceForm([], new FormState(), $component, 'u', []);
     self::assertSame('textfield', $form[ViewTemplateSummary::INPUT_FORMAT]['#type']);
     self::assertSame(ViewTemplateSummary::DEFAULT_FORMAT, $form[ViewTemplateSummary::INPUT_FORMAT]['#default_value']);
-    foreach (\array_keys(ViewResultSummary::tokens()) as $token) {
-      self::assertStringContainsString($token, (string) $form[ViewTemplateSummary::INPUT_FORMAT]['#description']);
+    // Each token comes with what it means.
+    foreach (ViewResultSummary::tokens() as $token => $meaning) {
+      self::assertStringContainsString($token . ': ' . $meaning, (string) $form[ViewTemplateSummary::INPUT_FORMAT]['#description']);
     }
     self::assertSame('select', $form[ViewTemplateSummary::INPUT_ELEMENT]['#type']);
     // Custom names would not survive the client's form serialization.

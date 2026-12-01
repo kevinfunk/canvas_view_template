@@ -252,6 +252,7 @@ final class ViewTemplatePreviewTest extends ViewTemplateKernelTestBase {
     $form = $build_form($unused, [ViewTemplateField::INPUT_FIELD => 'field_gone']);
     self::assertArrayHasKey('field_gone', $form[ViewTemplateField::INPUT_FIELD]['#options']);
     self::assertSame('field_gone', $form[ViewTemplateField::INPUT_FIELD]['#default_value']);
+    self::assertSame('- Not in this view: field_gone -', (string) $form[ViewTemplateField::INPUT_FIELD]['#options']['field_gone']);
   }
 
   /**
@@ -300,14 +301,10 @@ final class ViewTemplatePreviewTest extends ViewTemplateKernelTestBase {
     $data = \json_decode((string) $response->getContent(), TRUE);
     self::assertStringContainsString('First article', $data['html']);
     self::assertFalse($data['unavailable']);
-    // The files and settings the content needs come with it. The test theme
-    // has none, so the lists may be empty.
-    // @see \Drupal\Tests\canvas_view_template\Kernel\ViewTemplateLivePreviewAssetsTest
-    self::assertIsArray($data['css']);
-    self::assertIsArray($data['js']);
-    self::assertArrayHasKey('settings', $data);
-    foreach ($data['css'] as $url) {
-      self::assertStringEndsWith('.css', \explode('?', $url)[0]);
+    // The files and settings the content needs come with it; what they hold
+    // is checked in ViewTemplateLivePreviewAssetsTest.
+    foreach (['css', 'js', 'settings', 'importMap'] as $key) {
+      self::assertArrayHasKey($key, $data);
     }
     self::assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
     self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
@@ -326,12 +323,15 @@ final class ViewTemplatePreviewTest extends ViewTemplateKernelTestBase {
       self::assertIsNotArray($label);
     }
     self::assertArrayHasKey(ViewTemplatePreviewSelection::NONE, $options);
-    // Sorted by label ignoring case, so a lowercase View name isn't last.
+    // Displays using this template come first. The rest are sorted by label
+    // ignoring case, so a lowercase View name isn't last.
     $labels = \array_map('strval', \array_slice($options, 1));
-    $sorted = $labels;
+    self::assertSame('preview_test_view/page_1', \array_keys($labels)[0] ?? NULL);
+    $others = \array_slice($labels, 1);
+    $sorted = $others;
     \natcasesort($sorted);
-    self::assertSame(\array_values($sorted), \array_values($labels));
-    self::assertSame('alpha_lowercase_view/default', \array_keys($labels)[0] ?? NULL);
+    self::assertSame(\array_values($sorted), \array_values($others));
+    self::assertSame('alpha_lowercase_view/default', \array_keys($others)[0] ?? NULL);
 
     self::assertArrayNotHasKey('preview_test_view/default', $options);
     self::assertArrayHasKey('alpha_lowercase_view/default', $options);

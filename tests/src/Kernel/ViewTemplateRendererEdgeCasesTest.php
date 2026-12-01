@@ -133,9 +133,11 @@ final class ViewTemplateRendererEdgeCasesTest extends ViewTemplateKernelTestBase
     $page = ViewTemplateRepeater::INPUT_PAGE_CONDITION_PAGE;
     return [
       'offset and limit as strings' => [[$offset => '1', $limit => '1'], [$offset => 1, $limit => 1]],
-      'only page 2 as a string' => [
-        [$offset => 0, $mode => 'only', $page => '2'],
-        [$offset => 0, $mode => 'only', $page => 2],
+      // Not page 2, where the pager is: ignoring the stored page would show
+      // the rows and fail this case.
+      'only page 1 as a string' => [
+        [$offset => 0, $mode => 'only', $page => '1'],
+        [$offset => 0, $mode => 'only', $page => 1],
       ],
       'except page 2 as a string' => [
         [$offset => 0, $mode => 'except', $page => '2'],

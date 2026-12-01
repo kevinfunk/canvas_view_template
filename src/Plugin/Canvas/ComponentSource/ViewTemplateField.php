@@ -292,7 +292,8 @@ final class ViewTemplateField extends ViewTemplateComponentSourceBase implements
     ['options' => $choices, 'source' => $source] = \Drupal::service(ViewFieldChoices::class)->forEntity($entity);
     if ($choices !== []) {
       if ($values[self::INPUT_FIELD] !== '' && !isset($choices[$values[self::INPUT_FIELD]])) {
-        $choices[$values[self::INPUT_FIELD]] = $values[self::INPUT_FIELD];
+        // Kept selectable so opening the form does not change the saved value.
+        $choices[$values[self::INPUT_FIELD]] = $this->t('- Not in this view: @name -', ['@name' => $values[self::INPUT_FIELD]]);
       }
       $form[self::INPUT_FIELD] = [
         '#type' => 'select',
@@ -310,7 +311,11 @@ final class ViewTemplateField extends ViewTemplateComponentSourceBase implements
       $form[self::INPUT_FIELD] = [
         '#type' => 'textfield',
         '#title' => $this->t('Field'),
-        '#description' => $this->t("The field's machine name. Choose a view under Page data, Preview with view, to pick from its fields instead. Needs a view that uses the Fields row style."),
+        '#description' => match ($source) {
+          ViewFieldChoices::SOURCE_PREVIEWED => $this->t("The field's machine name. The view chosen under Page data, Preview with view, has no fields to pick: it needs the Fields row style and a field you may see. Choose another view there, or type the name."),
+          ViewFieldChoices::SOURCE_USING => $this->t("The field's machine name. The views that use this template have no fields to pick: they need the Fields row style. Choose a view under Page data, Preview with view, or type the name."),
+          default => $this->t("The field's machine name. Choose a view under Page data, Preview with view, to pick from its fields instead. Needs a view that uses the Fields row style."),
+        },
         '#default_value' => $values[self::INPUT_FIELD],
         '#maxlength' => 128,
       ];
@@ -318,13 +323,14 @@ final class ViewTemplateField extends ViewTemplateComponentSourceBase implements
     $form[self::INPUT_ELEMENT] = [
       '#type' => 'select',
       '#title' => $this->t('Element'),
+      '#description' => $this->t('What wraps the value. None leaves it exactly as the view formats it, with no extra element.'),
       '#options' => self::elementOptions(),
       '#default_value' => $values[self::INPUT_ELEMENT],
     ];
     $form[self::INPUT_LABEL] = [
       '#type' => 'select',
       '#title' => $this->t('Label'),
-      '#description' => $this->t("Shows the field's label, as set in the view. Inline puts it beside the value, with any element."),
+      '#description' => $this->t("Hidden unless you change it. Above and Inline show the label the view gives the field, and show nothing for a field whose label is empty in the view. Inline puts it beside the value, with any element."),
       '#options' => self::labelOptions(),
       '#default_value' => $values[self::INPUT_LABEL],
     ];

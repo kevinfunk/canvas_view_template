@@ -80,6 +80,26 @@ final class ViewTemplateRouteSubscriberTest extends ViewTemplateKernelTestBase {
   }
 
   /**
+   * A requirement without parentheses stays a valid pattern.
+   *
+   * Appending to a bare `a|b` as if it were `(a|b)` would leave an unbalanced
+   * pattern, and break every route that uses it.
+   */
+  public function testRequirementWithoutParenthesesStaysBalanced(): void {
+    $collection = new RouteCollection();
+    $collection->add('canvas.api.config.get', new Route('/a/{canvas_config_entity_type_id}', [], ['canvas_config_entity_type_id' => 'pattern|component']));
+
+    (new ViewTemplateRouteSubscriber())->onAlterRoutes(new RouteBuildEvent($collection));
+
+    $requirement = $collection->get('canvas.api.config.get')->getRequirement('canvas_config_entity_type_id');
+    self::assertSame('(pattern|component|canvas_view_template)', $requirement);
+    foreach (['pattern', 'component', 'canvas_view_template'] as $type) {
+      self::assertSame(1, \preg_match('{^' . $requirement . '$}', $type), $type);
+    }
+    self::assertSame(0, \preg_match('{^' . $requirement . '$}', 'other'));
+  }
+
+  /**
    * A longer id that merely contains ours does not count as ours.
    */
   public function testSimilarIdIsNotMistakenForOurs(): void {

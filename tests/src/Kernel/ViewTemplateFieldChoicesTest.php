@@ -102,6 +102,21 @@ final class ViewTemplateFieldChoicesTest extends ViewTemplateKernelTestBase {
   }
 
   /**
+   * A previewed View with no fields says so, instead of asking for a View.
+   */
+  public function testPreviewedViewWithoutFieldsIsExplained(): void {
+    $this->createView('cvt_empty', TRUE, []);
+    ViewTemplate::create(['id' => 'unused', 'label' => 'Unused'])->save();
+    $this->container->get(ViewTemplatePreviewSelection::class)->set('unused', 'cvt_empty/default');
+
+    $component = Component::load(ViewTemplateField::SOURCE_PLUGIN_ID . '.' . ViewTemplateField::LOCAL_ID);
+    $form = $component->getComponentSource()->buildComponentInstanceForm([], new FormState(), $component, 'u', [], ViewTemplate::load('unused'));
+
+    self::assertSame('textfield', $form[ViewTemplateField::INPUT_FIELD]['#type']);
+    self::assertStringContainsString('has no fields to pick', (string) $form[ViewTemplateField::INPUT_FIELD]['#description']);
+  }
+
+  /**
    * Fields of a View the user cannot access are not offered.
    */
   public function testFieldsOfRestrictedViewsAreHidden(): void {

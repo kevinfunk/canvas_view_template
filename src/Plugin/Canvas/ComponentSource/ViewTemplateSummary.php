@@ -17,9 +17,9 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 /**
  * Provides "View result summary": for example "Displaying 1 - 10 of 54".
  *
- * "Format" uses the tokens of the Views "Result summary" area. The renderer
- * resumes the Fiber with the token replacements, or `[]` when there are no
- * results.
+ * "Summary text" uses the tokens of the Views "Result summary" area. The
+ * renderer resumes the Fiber with the token replacements, or `[]` when there
+ * are no results.
  *
  * @see \Drupal\canvas_view_template\Render\ViewResultSummary
  *
@@ -158,18 +158,19 @@ final class ViewTemplateSummary extends ViewTemplateComponentSourceBase {
     $values = $this->settingsFrom($inputValues);
     $tokens = [];
     foreach (ViewResultSummary::tokens() as $token => $meaning) {
-      $tokens[] = $token;
+      $tokens[] = $token . ': ' . $meaning;
     }
     $form[self::INPUT_FORMAT] = [
       '#type' => 'textfield',
-      '#title' => $this->t('Format'),
-      '#description' => $this->t('The text. You can use: @tokens', ['@tokens' => \implode(', ', $tokens)]),
+      '#title' => $this->t('Summary text'),
+      '#description' => $this->t('The sentence to show. You can use: @tokens', ['@tokens' => \implode('; ', $tokens)]),
       '#default_value' => $values[self::INPUT_FORMAT],
       '#maxlength' => self::MAX_FORMAT_LENGTH,
     ];
     $form[self::INPUT_ELEMENT] = [
       '#type' => 'select',
       '#title' => $this->t('Element'),
+      '#description' => $this->t('What wraps the sentence.'),
       '#options' => self::elementOptions(),
       '#default_value' => $values[self::INPUT_ELEMENT],
     ];
@@ -184,7 +185,7 @@ final class ViewTemplateSummary extends ViewTemplateComponentSourceBase {
     $defaults = $this->getDefaultExplicitInput();
     $format = $inputValues[self::INPUT_FORMAT] ?? $defaults[self::INPUT_FORMAT];
     if (!\is_string($format) || \mb_strlen($format) > self::MAX_FORMAT_LENGTH) {
-      $violations->add($this->violation($this->t('The format can be at most @max characters.', ['@max' => self::MAX_FORMAT_LENGTH]), $inputValues, self::INPUT_FORMAT, $format));
+      $violations->add($this->violation($this->t('The summary text can be at most @max characters.', ['@max' => self::MAX_FORMAT_LENGTH]), $inputValues, self::INPUT_FORMAT, $format));
     }
     $element = $inputValues[self::INPUT_ELEMENT] ?? $defaults[self::INPUT_ELEMENT];
     if (!\is_string($element) || !\array_key_exists($element, self::elementOptions())) {

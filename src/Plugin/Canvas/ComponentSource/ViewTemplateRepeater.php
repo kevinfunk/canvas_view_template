@@ -252,11 +252,11 @@ final class ViewTemplateRepeater extends ViewTemplateComponentSourceBase impleme
     $form[self::INPUT_PAGE_CONDITION_MODE] = [
       '#type' => 'select',
       '#title' => $this->t('Show on'),
-      '#description' => $this->t('Which pager page(s) this is active on — unlike "Offset" above, which only slices items within whichever page is currently showing, this applies across pagination.'),
+      '#description' => $this->t('Which pages of the pager this repeater shows on. "Offset" above only slices the items of the page being shown; this decides on which pages the repeater appears at all.'),
       '#options' => [
         self::PAGE_CONDITION_ALL => $this->t('All pages'),
-        self::PAGE_CONDITION_ONLY => $this->t('Only page'),
-        self::PAGE_CONDITION_EXCEPT => $this->t('All pages except'),
+        self::PAGE_CONDITION_ONLY => $this->t('One page only'),
+        self::PAGE_CONDITION_EXCEPT => $this->t('All pages except one'),
       ],
       '#default_value' => $inputValues[self::INPUT_PAGE_CONDITION_MODE] ?? self::PAGE_CONDITION_ALL,
     ];
@@ -265,7 +265,7 @@ final class ViewTemplateRepeater extends ViewTemplateComponentSourceBase impleme
     $form[self::INPUT_PAGE_CONDITION_PAGE] = [
       '#type' => 'number',
       '#title' => $this->t('Page number'),
-      '#description' => $this->t("The pager's page number, starting at 1 for the first page. Only used when \"Show on\" above is set to \"Only page\" or \"All pages except\"."),
+      '#description' => $this->t("The pager's page number, starting at 1 for the first page. Only used when \"Show on\" above is set to \"One page only\" or \"All pages except one\", and then it is required."),
       '#min' => 1,
       '#default_value' => $inputValues[self::INPUT_PAGE_CONDITION_PAGE] ?? NULL,
     ];
@@ -330,7 +330,7 @@ final class ViewTemplateRepeater extends ViewTemplateComponentSourceBase impleme
       $violations->add($this->violation($this->t('Page number must be a whole number.'), $inputValues, self::INPUT_PAGE_CONDITION_PAGE, $page));
     }
     elseif (\in_array($mode, [self::PAGE_CONDITION_ONLY, self::PAGE_CONDITION_EXCEPT], TRUE) && ($page === NULL || $page < 1)) {
-      $violations->add($this->violation($this->t('A page number is required when "Show on" is set to "Only page" or "All pages except".'), $inputValues, self::INPUT_PAGE_CONDITION_PAGE, $page));
+      $violations->add($this->violation($this->t('A page number is required when "Show on" is set to "One page only" or "All pages except one".'), $inputValues, self::INPUT_PAGE_CONDITION_PAGE, $page));
     }
     $wrap = $inputValues[self::INPUT_WRAP_ITEMS] ?? NULL;
     if ($wrap !== NULL && !\is_bool($wrap)) {

@@ -229,6 +229,31 @@ final class ViewRenderDataCollectorTest extends ViewTemplateKernelTestBase {
   }
 
   /**
+   * With a mini pager, the last page's numbers add up.
+   *
+   * The last page has one row and no next page. A mini pager works out how
+   * many rows there are from the page and the rows it got.
+   */
+  public function testMiniPagerLastPage(): void {
+    $view = Views::getView('collector_view');
+    self::assertNotNull($view);
+    $view->setDisplay('default');
+    $view->display_handler->setOption('pager', ['type' => 'mini', 'options' => ['items_per_page' => 2]]);
+    $view->setCurrentPage(1);
+    $view->execute();
+    $this->renderer->executeInRenderContext(new RenderContext(), static fn () => $view->render());
+
+    $data = ViewRenderDataCollector::collect($view, [], '#', NULL, new CacheableMetadata());
+
+    self::assertSame('3', $data->summary['@start']);
+    self::assertSame('3', $data->summary['@end']);
+    self::assertSame('1', $data->summary['@current_record_count']);
+    self::assertSame('2', $data->summary['@current_page']);
+    self::assertTrue($data->facts['multiple_pages'], 'Page 2 of a mini pager is one of several.');
+    self::assertFalse($data->facts['first_page']);
+  }
+
+  /**
    * What the item URLs depend on is carried into the caller's cacheability.
    */
   public function testCacheabilityIsCarried(): void {

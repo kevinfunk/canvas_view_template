@@ -77,7 +77,7 @@ final class ViewTemplateRenderer {
         $empty_values[$item['uuid']] = !$no_rows ? [] : (isset($with_children[$item['uuid']]) ? NULL : $area('empty'));
       }
       elseif ($item['component_id'] === self::VIEW_CONDITION_COMPONENT_ID) {
-        $condition = $item['inputs'][ViewTemplateCondition::INPUT_CONDITION] ?? ViewConditions::DEFAULT;
+        $condition = TreeItemInputs::of($item)[ViewTemplateCondition::INPUT_CONDITION] ?? ViewConditions::DEFAULT;
         $condition_values[$item['uuid']] = ViewConditions::isMet(\is_string($condition) ? $condition : ViewConditions::DEFAULT, $facts, $areas) ? NULL : [];
       }
     }
@@ -187,7 +187,7 @@ final class ViewTemplateRenderer {
       'mode' => $page_condition_mode,
       'page' => $page_condition_page,
       'wrap' => $wrap,
-    ] = ViewTemplateRepeater::normalizeSettings($repeater_item['inputs'] ?? []);
+    ] = ViewTemplateRepeater::normalizeSettings(TreeItemInputs::of($repeater_item));
     if (self::pageConditionExcludesPage($page_condition_mode, $page_condition_page, $current_page)) {
       return [];
     }
