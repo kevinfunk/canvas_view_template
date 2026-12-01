@@ -6,6 +6,7 @@ namespace Drupal\canvas_view_template;
 
 use Drupal\canvas_view_template\Plugin\views\style\ViewTemplateStyle;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\StorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
@@ -101,37 +102,117 @@ class ViewTemplateUsage {
    *   Keyed by template id; templates no display uses are absent.
    */
   public function displaysByTemplate(): array {
-    $found = [];
+    return $this->scan(FALSE);
+  }
+
+  /**
+   * The View displays whose Format is this module's, whatever template it has.
+   *
+   * A View depends on the module that provides its style whether or not a
+   * template is chosen, so uninstalling deletes these Views even when the
+   * template is "- None -". Not memoized, for the same reason as
+   * ::displaysByTemplate().
+   *
+   * @return list<array{view: string, display: string, label: string, url: string}>
+   *   Each display's ids, label and Views UI edit URL (empty without Views UI).
+   */
+  public function displaysWithStyle(): array {
+    return $this->scan(TRUE)[''] ?? [];
+  }
+
+  /**
+   * The same as ::displaysWithStyle(), for config that is about to be imported.
+   *
+   * @param \Drupal\Core\Config\StorageInterface $source
+   *   The storage a config import reads from.
+   *
+   * @return list<array{view: string, display: string, label: string, url: string}>
+   *   Each display's ids, label and Views UI edit URL (empty without Views UI).
+   */
+  public function displaysWithStyleIn(StorageInterface $source): array {
+    $views = [];
+    foreach ($source->listAll('views.view.') as $name) {
+      $data = $source->read($name);
+      if (\is_array($data)) {
+        $views[] = $data;
+      }
+    }
+    return $this->scanViews($views, TRUE)[''] ?? [];
+  }
+
+  /**
+   * One pass over the Views, for either of the two questions above.
+   *
+   * @param bool $any_template
+   *   TRUE to key every display with this module's style under '', FALSE to key
+   *   those with a template chosen by that template's id.
+   *
+   * @return array<string, list<array{view: string, display: string, label: string, url: string}>>
+   *   The displays, sorted by label.
+   */
+  private function scan(bool $any_template): array {
+    $views = [];
     foreach ($this->configFactory->loadMultiple($this->configFactory->listAll('views.view.')) as $config) {
-      $displays = $config->get('display');
-      if (!\is_array($displays)) {
+      $views[] = $config->getRawData();
+    }
+    return $this->scanViews($views, $any_template);
+  }
+
+  /**
+   * Finds the displays in the given Views' raw config, as ::scan() describes.
+   *
+   * @param list<array<mixed>> $views
+   *   Raw View config; anything may be in it, it can come from an import.
+   * @param bool $any_template
+   *   As for ::scan().
+   *
+   * @return array<string, list<array{view: string, display: string, label: string, url: string}>>
+   *   The displays, sorted by label.
+   */
+  private function scanViews(array $views, bool $any_template): array {
+    $found = [];
+    foreach ($views as $view) {
+      $displays = $view['display'] ?? NULL;
+      if (!\is_array($displays) || !\is_array($displays['default'] ?? NULL)) {
         continue;
       }
-      $view_id = (string) $config->get('id');
-      $default_template = $this->templateId($displays['default']['display_options']['style'] ?? NULL);
+      $view_id = (string) ($view['id'] ?? '');
+      $view_label = (string) ($view['label'] ?? '');
+      $default_template = $this->styleKey($displays['default']['display_options']['style'] ?? NULL, $any_template);
       $inherited = FALSE;
       foreach ($displays as $display_id => $display) {
-        if ($display_id === 'default') {
+        if ($display_id === 'default' || !\is_array($display)) {
           continue;
         }
-        $options = $display['display_options'] ?? [];
-        // Without a `defaults` flag, Views inherits unless the display has its
-        // own style.
-        $inherits = (bool) ($options['defaults']['style'] ?? !isset($options['style']));
-        $template_id = $inherits ? $default_template : $this->templateId($options['style'] ?? NULL);
+        $options = \is_array($display['display_options'] ?? NULL) ? $display['display_options'] : [];
+        // As in core's DisplayPluginBase, `defaults.style` is TRUE unless the
+        // config says otherwise: a style set without turning that off is
+        // ignored, and the default display's is used.
+        $inherits = (bool) ($options['defaults']['style'] ?? TRUE);
+        $template_id = $inherits ? $default_template : $this->styleKey($options['style'] ?? NULL, $any_template);
         $inherited = $inherited || ($inherits && $default_template !== NULL);
         if ($template_id !== NULL) {
-          $found[$template_id][] = $this->entry($view_id, (string) $config->get('label'), (string) $display_id, $display);
+          $found[$template_id][] = $this->entry($view_id, $view_label, (string) $display_id, $display);
         }
       }
       if ($default_template !== NULL && !$inherited) {
-        $found[$default_template][] = $this->entry($view_id, (string) $config->get('label'), 'default', $displays['default']);
+        $found[$default_template][] = $this->entry($view_id, $view_label, 'default', $displays['default']);
       }
     }
     return \array_map(static function (array $list): array {
       \usort($list, static fn (array $a, array $b): int => \strcmp($a['label'], $b['label']));
       return $list;
     }, $found);
+  }
+
+  /**
+   * What to file a display under: its template id, or '' for any template.
+   */
+  private function styleKey(mixed $style, bool $any_template): ?string {
+    if ($any_template) {
+      return \is_array($style) && ($style['type'] ?? NULL) === ViewTemplateStyle::PLUGIN_ID ? '' : NULL;
+    }
+    return $this->templateId($style);
   }
 
   /**

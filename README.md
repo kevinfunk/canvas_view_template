@@ -129,10 +129,17 @@ in [Using the components](docs/using-components.md).
 
 Drupal deletes any View that depends on a module being uninstalled, and a View
 depends on the module providing its style. So uninstall is blocked while a
-display uses the **Canvas view template** format, with a message listing those
-displays. Switch their **Format** to another style first; then uninstalling
-deletes the view templates and this module's components, along with the empty
-"View template" library folder.
+display uses the **Canvas view template** format, whether or not a template is
+chosen, with a message listing those displays. Switch their **Format** to
+another style first. It is also blocked while a page template, pattern or other
+Canvas tree places one of this module's components, or a Canvas page does. Take
+the components out of those first. Then uninstalling deletes the view templates
+and this module's components, along with the empty "View template" library
+folder.
+
+A config import that removes the module is checked against the incoming
+config: it goes through when the Views and trees that use the module are
+removed in the same import, and is refused when the import keeps them.
 
 ## Troubleshooting
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\canvas_view_template\Kernel;
 
 use Drupal\canvas\Entity\Component;
+use Drupal\canvas\Entity\Folder;
 use Drupal\canvas_view_template\Entity\ViewTemplate;
 use Drupal\canvas_view_template\Plugin\Canvas\ComponentSource\ViewTemplatePlaceholder;
 use Drupal\canvas_view_template\Plugin\views\style\ViewTemplateStyle;
@@ -97,27 +98,46 @@ final class ViewTemplateConfigSyncTest extends ViewTemplateKernelTestBase {
   }
 
   /**
-   * Importing the shipped component config unchanged is accepted.
+   * The exported component config imports on a site that lacks the components.
    *
    * The sync directory holds the component config of the site that exported;
-   * the importer checks it against the plugins and their version hashes.
+   * the importer checks it against the plugins and their version hashes, and
+   * must recreate the components and their folder.
    */
-  public function testComponentConfigImportsUnchanged(): void {
+  public function testComponentConfigImportsOnSiteWithoutIt(): void {
     $this->copyConfig($this->container->get('config.storage'), $this->container->get('config.storage.sync'));
+    foreach (Component::loadMultiple() as $component) {
+      if (\str_starts_with((string) $component->id(), 'canvas_view_template')) {
+        $component->delete();
+      }
+    }
+    Folder::loadByNameAndConfigEntityTypeId(ViewTemplatePlaceholder::LIBRARY_FOLDER_NAME, Component::ENTITY_TYPE_ID)?->delete();
+    self::assertSame(0, $this->ownComponentCount(), 'The other site has none of them.');
+
     $importer = $this->configImporter();
-    self::assertFalse($importer->getStorageComparer()->createChangelist()->hasChanges());
+    self::assertTrue($importer->getStorageComparer()->createChangelist()->hasChanges());
     $importer->import();
 
-    $count = 0;
+    self::assertSame(16, $this->ownComponentCount());
     foreach (Component::loadMultiple() as $component) {
-      $source = $component->getComponentSource();
-      if (!\str_starts_with($source->getPluginId(), 'canvas_view_template')) {
-        continue;
+      if (\str_starts_with((string) $component->id(), 'canvas_view_template')) {
+        self::assertSame($component->getComponentSource()->generateVersionHash(), $component->getActiveVersion(), (string) $component->id());
       }
-      $count++;
-      self::assertSame($source->generateVersionHash(), $component->getActiveVersion(), $component->id());
     }
-    self::assertSame(16, $count);
+    self::assertNotNull(Folder::loadByNameAndConfigEntityTypeId(ViewTemplatePlaceholder::LIBRARY_FOLDER_NAME, Component::ENTITY_TYPE_ID));
+    // Importing again changes nothing.
+    $this->copyConfig($this->container->get('config.storage'), $this->container->get('config.storage.sync'));
+    self::assertFalse($this->configImporter()->getStorageComparer()->createChangelist()->hasChanges());
+  }
+
+  /**
+   * How many of this module's components the site has.
+   */
+  private function ownComponentCount(): int {
+    return \count(\array_filter(
+      \array_keys(Component::loadMultiple()),
+      static fn (string $id): bool => \str_starts_with($id, 'canvas_view_template'),
+    ));
   }
 
 }

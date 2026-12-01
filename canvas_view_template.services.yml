@@ -11,7 +11,11 @@ services:
   Drupal\canvas_view_template\ViewTemplateUsage:
     arguments: ['@config.factory', '@entity_type.manager']
   Drupal\canvas_view_template\ViewTemplateUninstallValidator:
-    arguments: ['@Drupal\canvas_view_template\ViewTemplateUsage']
+    arguments:
+      - '@Drupal\canvas_view_template\ViewTemplateUsage'
+      - '@config.manager'
+      - '@entity_type.manager'
+      - '@config.installer'
     tags:
       - { name: module_install.uninstall_validator }
   Drupal\canvas_view_template\ViewTemplateDrafts:
