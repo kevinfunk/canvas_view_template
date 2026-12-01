@@ -84,11 +84,6 @@ final class ViewTemplateStyle extends StylePluginBase {
   /**
    * {@inheritdoc}
    */
-  protected $usesFields = TRUE;
-
-  /**
-   * {@inheritdoc}
-   */
   protected $usesGrouping = FALSE;
 
   public function __construct(
@@ -154,7 +149,7 @@ final class ViewTemplateStyle extends StylePluginBase {
       '#title' => $this->t('View template'),
       '#description' => $missing
         ? $this->t('The saved view template "@id" no longer exists, so this display renders without it. Choose another template, or save to keep the setting.', ['@id' => $stored])
-        : $this->t('The Canvas layout this display renders through.'),
+        : $this->t('The Canvas layout this display renders through. With - None -, Views renders the display with its own format.'),
       '#options' => $options,
       '#default_value' => $this->options[self::OPTION_KEY] ?? '',
       '#attributes' => ['data-cvt-template-select' => ''],
@@ -186,8 +181,12 @@ final class ViewTemplateStyle extends StylePluginBase {
           ]) : Url::fromRoute('<none>'),
           '#attributes' => ['target' => '_blank', 'rel' => 'noopener'],
         ],
-        // Outside the link, so it isn't underlined with it.
-        'separator' => ['#markup' => Markup::create('<span aria-hidden="true"> · </span>')],
+        // Outside the link, so it isn't underlined with it. Only between two
+        // links: without the permission for the second there is nothing after.
+        'separator' => [
+          '#markup' => Markup::create('<span aria-hidden="true"> · </span>'),
+          '#access' => $this->currentUser->hasPermission(ViewTemplate::ADMIN_PERMISSION),
+        ],
       ],
       'create' => [
         '#type' => 'link',
@@ -233,8 +232,12 @@ final class ViewTemplateStyle extends StylePluginBase {
    */
   public function summaryTitle() {
     $id = $this->options[self::OPTION_KEY] ?? NULL;
-    $template = $id !== NULL ? $this->entityTypeManager->getStorage(ViewTemplate::ENTITY_TYPE_ID)->load($id) : NULL;
-    return $template?->label() ?? $this->t('Canvas view template');
+    // Imported config can hold anything here.
+    $template = \is_string($id) && $id !== '' ? $this->entityTypeManager->getStorage(ViewTemplate::ENTITY_TYPE_ID)->load($id) : NULL;
+    if ($template !== NULL) {
+      return $template->label();
+    }
+    return \is_string($id) && $id !== '' ? $this->t('Canvas view template (missing: @id)', ['@id' => $id]) : $this->t('Canvas view template');
   }
 
   /**

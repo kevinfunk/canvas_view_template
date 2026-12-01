@@ -8,6 +8,7 @@ use Drupal\canvas_view_template\Entity\ViewTemplate;
 use Drupal\canvas_view_template\Plugin\views\style\ViewTemplateStyle;
 use Drupal\Core\Form\FormState;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -31,6 +32,8 @@ final class ViewTemplateStyleTest extends ViewTemplateKernelTestBase {
     'canvas_view_template',
     'node',
   ];
+
+  use UserCreationTrait;
 
   /**
    * The style plugin under test.
@@ -160,6 +163,60 @@ final class ViewTemplateStyleTest extends ViewTemplateKernelTestBase {
   }
 
   /**
+   * The summary names the template, or a plain label when there is none.
+   *
+   * Imported config can hold anything as the saved template.
+   */
+  public function testSummaryTitleToleratesJunkConfig(): void {
+    foreach ([NULL, '', 123, ['x']] as $saved) {
+      $this->style->options[ViewTemplateStyle::OPTION_KEY] = $saved;
+      self::assertSame('Canvas view template', (string) $this->style->summaryTitle(), \var_export($saved, TRUE));
+    }
+    $this->style->options[ViewTemplateStyle::OPTION_KEY] = 'vt_missing';
+    self::assertSame('Canvas view template (missing: vt_missing)', (string) $this->style->summaryTitle());
+  }
+
+  /**
+   * The link to the panel, and the dot before it, are for those who may use it.
+   *
+   * Anyone who can edit Views sees the edit link; only template managers can
+   * open the panel, and a dot with nothing after it would be left behind.
+   */
+  public function testPanelLinkAndSeparatorNeedThePermission(): void {
+    $this->installEntitySchema('user');
+    $this->setCurrentUser($this->createUser(['access content'], NULL, FALSE, ['uid' => 5]));
+    $form = [];
+    $this->style->buildOptionsForm($form, new FormState());
+    self::assertFalse($form['template_links']['create']['#access']);
+    self::assertFalse($form['template_links']['edit']['separator']['#access']);
+
+    $this->setCurrentUser($this->createUser([ViewTemplate::ADMIN_PERMISSION], NULL, FALSE, ['uid' => 6]));
+    $form = [];
+    $this->style->buildOptionsForm($form, new FormState());
+    self::assertTrue($form['template_links']['create']['#access']);
+    self::assertTrue($form['template_links']['edit']['separator']['#access']);
+  }
+
+  /**
+   * A display needs fields only when its row plugin does.
+   *
+   * Views refuses to save a display that "uses fields" and has none, so a
+   * View with Rendered entity rows could not switch to this Format.
+   */
+  public function testDisplayNeedsFieldsOnlyForTheFieldsRowPlugin(): void {
+    $display = $this->style->displayHandler;
+    $display->setOption('fields', []);
+    $display->setOption('row', ['type' => 'entity:node', 'options' => ['view_mode' => 'teaser']]);
+    $this->style->view->setDisplay('default');
+    self::assertFalse($this->style->usesFields());
+    self::assertSame([], $display->validate());
+
+    $display->setOption('row', ['type' => 'fields', 'options' => []]);
+    self::assertTrue($this->style->usesFields());
+    self::assertNotSame([], $display->validate());
+  }
+
+  /**
    * Selected templates are not config dependencies.
    *
    * Otherwise deleting a template would delete the whole View.
@@ -202,7 +259,8 @@ final class ViewTemplateStyleTest extends ViewTemplateKernelTestBase {
     $element = $form[ViewTemplateStyle::OPTION_KEY];
     self::assertSame(['', 'vt_c', 'vt_b', 'vt_a'], \array_keys($element['#options']));
     self::assertSame('Apple (disabled)', (string) $element['#options']['vt_c']);
-    self::assertSame('The Canvas layout this display renders through.', (string) $element['#description']);
+    self::assertStringStartsWith('The Canvas layout this display renders through.', (string) $element['#description']);
+    self::assertStringContainsString('With - None -, Views renders the display with its own format.', (string) $element['#description']);
 
     // A stored id with no template stays selectable and says what happened.
     $this->style->options[ViewTemplateStyle::OPTION_KEY] = 'vt_gone';

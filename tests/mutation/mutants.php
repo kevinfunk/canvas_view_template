@@ -225,4 +225,26 @@ return [
     'replace' => '',
     'tests' => [$kernel . 'ViewTemplateUsageTest.php'],
   ],
+  'summary-title-trusts-config' => [
+    'description' => 'The Views Format summary loads whatever is saved as the template.',
+    'file' => 'src/Plugin/views/style/ViewTemplateStyle.php',
+    'find' => '$template = \\is_string($id) && $id !== \'\' ? $this->entityTypeManager->getStorage(ViewTemplate::ENTITY_TYPE_ID)->load($id) : NULL;',
+    'replace' => '$template = $id !== NULL ? $this->entityTypeManager->getStorage(ViewTemplate::ENTITY_TYPE_ID)->load($id) : NULL;',
+    'tests' => [$kernel . 'ViewTemplateStyleTest.php'],
+  ],
+  'panel-link-for-everyone' => [
+    'description' => 'Everyone who edits Views sees the link to the panel and the dot before it.',
+    'file' => 'src/Plugin/views/style/ViewTemplateStyle.php',
+    'find' => '\'#access\' => $this->currentUser->hasPermission(ViewTemplate::ADMIN_PERMISSION),',
+    'replace' => '\'#access\' => TRUE,',
+    'count' => 2,
+    'tests' => [$kernel . 'ViewTemplateStyleTest.php'],
+  ],
+  'style-always-needs-fields' => [
+    'description' => 'The Format demands fields even with a Rendered entity row.',
+    'file' => 'src/Plugin/views/style/ViewTemplateStyle.php',
+    'find' => 'protected $usesRowPlugin = TRUE;',
+    'replace' => 'protected $usesRowPlugin = TRUE; protected $usesFields = TRUE;',
+    'tests' => [$kernel . 'ViewTemplateStyleTest.php'],
+  ],
 ];
