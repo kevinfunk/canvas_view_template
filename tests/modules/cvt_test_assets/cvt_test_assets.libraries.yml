@@ -1,0 +1,19 @@
+# A module script and a print-only stylesheet: what a library from a code
+# component or a theme can ask for, and the live preview must pass on.
+loaded_as_the_page_does:
+  js:
+    js/module.js: { attributes: { type: module, defer: true } }
+  css:
+    theme:
+      css/print.css: { media: print }
+
+# Attached while a View renders, so it reaches the controller only through
+# the render context, as a Views field's library does.
+from_render_context:
+  js:
+    js/context.js: {}
+
+# A script on another host: its URL must reach the page unchanged.
+external:
+  js:
+    'https://cdn.example.com/lib.js': { type: external, minified: true }

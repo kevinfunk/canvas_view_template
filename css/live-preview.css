@@ -36,6 +36,10 @@ html .canvas--region-empty-placeholder {
   display: none;
 }
 
+.cvt-preview-retry {
+  margin-inline-start: 0.75rem;
+}
+
 .cvt-preview-warning {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
@@ -52,7 +56,8 @@ html .canvas--region-empty-placeholder {
   transition: opacity 0.2s;
 }
 
-/* Focus lands here when the control that had it is gone after an update. */
-.cvt-live-preview:focus {
+/* Focus lands here when the control that had it is gone after an update. A
+   mouse user needs no ring around the whole content; a keyboard user does. */
+.cvt-live-preview:focus:not(:focus-visible) {
   outline: none;
 }

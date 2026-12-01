@@ -46,6 +46,7 @@ final class ViewTemplateLivePreviewAssetsTest extends ViewTemplateKernelTestBase
     'canvas_dev_mode',
     'canvas_view_template',
     'canvas_test_sdc',
+    'cvt_test_assets',
     'node',
     'views',
   ];
@@ -153,6 +154,81 @@ final class ViewTemplateLivePreviewAssetsTest extends ViewTemplateKernelTestBase
     self::assertFalse($this->has($data['css'], 'components/date/date.css'));
     self::assertFalse($this->has($data['js'], 'components/date/date.js'));
     self::assertArrayHasKey('settings', $data);
+  }
+
+  /**
+   * What a View attaches while it renders reaches the payload.
+   *
+   * Only the render context holds it, so the controller must merge that in. A
+   * script on another host keeps its URL.
+   */
+  public function testLibrariesAttachedWhileTheViewRendersAreSent(): void {
+    $this->container->get('state')->set('cvt_test_assets.attach_in_context', TRUE);
+    $data = $this->fetch([]);
+    self::assertTrue($this->has($data['js'], 'cvt_test_assets/js/context.js'));
+    self::assertContains('https://cdn.example.com/lib.js', $data['js']);
+  }
+
+  /**
+   * The payload tells the browser how to load each file, and what to import.
+   *
+   * Checked through the controller's own method, with a render array that
+   * attaches a module script, a print stylesheet and an import map, as a
+   * code component or a theme library would. A script that loses its type, a
+   * stylesheet that loses its media, or an import map that is not passed on
+   * would make the second render of a page differ from the first.
+   */
+  public function testPayloadCarriesLoadingOptionsAndTheImportMap(): void {
+    $controller = ViewTemplateLivePreviewController::create($this->container);
+    $map = ['scopes' => ['/island.js' => ['@/components/library' => '/library.js']]];
+    $build = [
+      '#markup' => 'x',
+      '#attached' => [
+        'library' => ['cvt_test_assets/loaded_as_the_page_does', 'core/drupalSettings'],
+        'import_maps' => $map,
+      ],
+    ];
+
+    $payload = $controller->payload($build, '<p>x</p>', FALSE);
+
+    self::assertSame('<p>x</p>', $payload['html']);
+    self::assertFalse($payload['unavailable']);
+    self::assertSame($map, $payload['importMap']);
+    $script = $this->urlEnding($payload['js'], 'cvt_test_assets/js/module.js');
+    self::assertSame(['type' => 'module', 'defer' => TRUE], $payload['scriptOptions'][$script]);
+    $style = $this->urlEnding($payload['css'], 'cvt_test_assets/css/print.css');
+    self::assertSame(['media' => 'print'], $payload['styleOptions'][$style]);
+
+    self::assertTrue($controller->payload($build, '', TRUE)['unavailable']);
+  }
+
+  /**
+   * A library the page already has is not sent again, with its options.
+   */
+  public function testPayloadLeavesOutWhatThePageHas(): void {
+    $controller = ViewTemplateLivePreviewController::create($this->container);
+    $build = ['#markup' => 'x', '#attached' => ['library' => ['cvt_test_assets/loaded_as_the_page_does']]];
+
+    $payload = $controller->payload($build, '', FALSE, 'core/drupal,cvt_test_assets/loaded_as_the_page_does');
+
+    self::assertFalse($this->has($payload['js'], 'cvt_test_assets/js/module.js'));
+    self::assertFalse($this->has($payload['css'], 'cvt_test_assets/css/print.css'));
+    self::assertEquals(new \stdClass(), $payload['scriptOptions']);
+    self::assertEquals(new \stdClass(), $payload['styleOptions']);
+  }
+
+  /**
+   * The one URL in a list that ends with a path.
+   *
+   * @param list<string> $urls
+   *   The URLs.
+   * @param string $path
+   *   The end of the URL wanted.
+   */
+  private function urlEnding(array $urls, string $path): string {
+    $found = \array_values(\array_filter($urls, static fn (string $url): bool => \str_contains(\explode('?', $url)[0], $path)));
+    self::assertCount(1, $found, $path);
+    return $found[0];
   }
 
   /**

@@ -1,0 +1,5 @@
+name: 'View template test assets'
+type: module
+description: 'A library with a module script and a print stylesheet, for the live preview tests.'
+package: Testing
+core_version_requirement: ^11.4

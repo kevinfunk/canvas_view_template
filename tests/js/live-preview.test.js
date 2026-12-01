@@ -17,6 +17,8 @@ function el(tag, attrs, parent) {
     contains(o) { for (let x = o; x; x = x.parentNode) { if (x === this) return true; } return false; },
     insertBefore(n) { n.parentNode = this; this.children.push(n); },
     appendChild(n) { n.parentNode = this; this.children.push(n); return n; },
+    addEventListener(type, fn) { (this.listeners || (this.listeners = {}))[type] = fn; },
+    focus() { if (el.onFocus) el.onFocus(this); },
     matches(sel) { return sel.split(',').some((s) => matchOne(this, s.trim())); },
     closest(sel) { for (let x = this; x && x.tagName; x = x.parentNode) { if (x.matches(sel)) return x; } return null; },
   };
@@ -74,6 +76,7 @@ function setup(options) {
   form.fields = [['title', 'abc']];
 
   const fetches = [];
+  el.onFocus = (node) => { document.activeElement = node; };
   const document = {
     head, body,
     querySelector(sel) {
@@ -268,17 +271,38 @@ async function check(name, fn) {
     const s = setup();
     const map = { scopes: { '/island.js': { '@/components/commerce_library': '/library.js' } } };
     s.listeners.click(s.event(s.pagerLink));
-    respond(s.fetches[0], { html: '<p>x</p>', css: [], js: [], settings: {}, importMap: map });
+    respond(s.fetches[0], { html: '<p>x</p>', css: [], js: ['/island-deps.js'], settings: {}, importMap: map });
     await tick(); await tick();
     const maps = s.head.children.filter((c) => c.type === 'importmap');
     assert.strictEqual(maps.length, 1);
     assert.deepStrictEqual(JSON.parse(maps[0].textContent), map);
     const added = s.log.findIndex((l) => l[0] === 'asset' && l[1] === undefined);
     assert.ok(added >= 0 && added < s.log.indexOf('html'), 'the map goes in before the HTML');
+    // And before any script, as a browser ignores a map added after a module ran.
+    const script = s.log.findIndex((l) => l[0] === 'asset' && l[1] === '/island-deps.js');
+    assert.ok(script > added, 'the map goes in before the scripts');
     s.listeners.click(s.event(s.pagerLink));
     respond(s.fetches[1], { html: '<p>y</p>', css: [], js: [], settings: {}, importMap: map });
     await tick(); await tick();
     assert.strictEqual(s.head.children.filter((c) => c.type === 'importmap').length, 1, 'the same map is not added again');
+  });
+
+  await check('a script keeps its module type and a stylesheet its media', async () => {
+    const s = setup();
+    s.listeners.click(s.event(s.pagerLink));
+    respond(s.fetches[0], {
+      html: '<p>x</p>', css: ['/print.css', '/plain.css'], js: ['/mod.js', '/classic.js'], settings: {},
+      styleOptions: { '/print.css': { media: 'print' } },
+      scriptOptions: { '/mod.js': { type: 'module', defer: true, crossorigin: 'anonymous' } },
+    });
+    await tick(); await tick();
+    const added = (url) => s.head.children.find((c) => (c.href || c.src) === url);
+    assert.strictEqual(added('/print.css').media, 'print');
+    assert.strictEqual(added('/plain.css').media, undefined);
+    assert.strictEqual(added('/mod.js').type, 'module');
+    assert.strictEqual(added('/mod.js').defer, true);
+    assert.strictEqual(added('/mod.js').attrs.crossorigin, 'anonymous');
+    assert.strictEqual(added('/classic.js').type, undefined);
   });
 
   await check('no import map is added when none is sent', async () => {
@@ -302,6 +326,77 @@ async function check(name, fn) {
     respond(fresh.fetches[0], { html: '<p>x</p>', css: [], js: [hydration + '?1.13.0'], settings: {} });
     await tick(); await tick();
     assert.deepStrictEqual(fresh.log.filter((l) => l[0] === 'asset').map((l) => l[1]), [hydration + '?1.13.0']);
+  });
+
+  await check('a failed first load offers a retry that loads again', async () => {
+    const s = setup({ lazy: true });
+    assert.strictEqual(s.fetches.length, 1);
+    respond(s.fetches[0], 'down', 500);
+    await tick(); await tick();
+    const retry = s.notice().children.find((c) => c.className === 'cvt-preview-retry');
+    assert.ok(retry, 'the notice has a button');
+    assert.strictEqual(retry.textContent, 'Try again');
+    assert.ok(s.live.hidden, 'nothing is shown yet');
+    retry.listeners.click();
+    assert.strictEqual(s.fetches.length, 2);
+    respond(s.fetches[1], { html: '<p>real</p>', unavailable: false, css: [], js: [], settings: {} });
+    await tick(); await tick();
+    assert.ok(!s.live.hidden, 'the second try shows the content');
+  });
+
+  await check('the retry shows it is working, and keeps focus when it fails again', async () => {
+    const s = setup({ lazy: true });
+    respond(s.fetches[0], 'down', 500);
+    await tick(); await tick();
+    const retry = s.notice().children.find((c) => c.className === 'cvt-preview-retry');
+    s.document.activeElement = retry;
+    retry.listeners.click();
+    assert.strictEqual(retry.disabled, true, 'no second click while it runs');
+    assert.strictEqual(retry.textContent, 'Loading…');
+    assert.strictEqual(s.notice().attrs['aria-busy'], 'true');
+    respond(s.fetches[1], 'down', 500);
+    await tick(); await tick();
+    const again = s.notice().children.filter((c) => c.className === 'cvt-preview-retry').pop();
+    assert.notStrictEqual(again, retry, 'a new button, as the notice was rebuilt');
+    assert.strictEqual(s.document.activeElement, again, 'focus stays on the retry button');
+    assert.ok(!('aria-busy' in s.notice().attrs));
+  });
+
+  await check('a retry that works moves focus to the content its button left', async () => {
+    const s = setup({ lazy: true });
+    respond(s.fetches[0], 'down', 500);
+    await tick(); await tick();
+    const retry = s.notice().children.find((c) => c.className === 'cvt-preview-retry');
+    s.document.activeElement = retry;
+    retry.listeners.click();
+    respond(s.fetches[1], { html: '<p>real</p>', unavailable: false, css: [], js: [], settings: {} });
+    await tick(); await tick();
+    assert.ok(s.notice().hidden, 'the error is gone');
+    assert.ok(s.log.some((l) => l[0] === 'focus' && l[1] === s.live), 'focus goes to the content');
+  });
+
+  await check('a retry that finds nothing to show clears the error and says why', async () => {
+    const s = setup({ lazy: true });
+    s.hint.textContent = 'Showing placeholders.';
+    respond(s.fetches[0], 'down', 500);
+    await tick(); await tick();
+    const retry = s.notice().children.find((c) => c.className === 'cvt-preview-retry');
+    s.document.activeElement = retry;
+    retry.listeners.click();
+    respond(s.fetches[1], { html: '', unavailable: true, css: [], js: [], settings: {} });
+    await tick(); await tick();
+    assert.ok(s.notice().hidden, 'no stale error beside the hint');
+    assert.strictEqual(s.hint.hidden, false);
+    assert.ok(s.log.some((l) => l[0] === 'announce' && l[1] === 'Showing placeholders.'), 'the hint is announced');
+    assert.strictEqual(s.document.activeElement, s.hint, 'focus follows to the hint');
+  });
+
+  await check('a failure after a first success has no retry button, the links still work', async () => {
+    const s = setup();
+    s.listeners.click(s.event(s.pagerLink));
+    respond(s.fetches[0], 'down', 500);
+    await tick(); await tick();
+    assert.ok(!s.notice().children.some((c) => c.className === 'cvt-preview-retry'));
   });
 
   await check('ordinary links not intercepted', async () => {

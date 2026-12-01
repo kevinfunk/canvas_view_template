@@ -247,4 +247,32 @@ return [
     'replace' => 'protected $usesRowPlugin = TRUE; protected $usesFields = TRUE;',
     'tests' => [$kernel . 'ViewTemplateStyleTest.php'],
   ],
+  'live-preview-drops-view-libraries' => [
+    'description' => 'The live preview forgets the libraries the view attached.',
+    'file' => 'src/Controller/ViewTemplateLivePreviewController.php',
+    'find' => '->merge($context->pop())->applyTo($build);',
+    'replace' => '->applyTo($build);',
+    'tests' => [$kernel . 'ViewTemplateLivePreviewAssetsTest.php', $kernel . 'ViewTemplatePreviewTest.php'],
+  ],
+  'live-preview-style-options-lost' => [
+    'description' => 'The live preview sends stylesheets without their media.',
+    'file' => 'src/Controller/ViewTemplateLivePreviewController.php',
+    'find' => '\'styleOptions\' => $this->options($css, FALSE) ?: new \\stdClass(),',
+    'replace' => '\'styleOptions\' => new \\stdClass(),',
+    'tests' => [$kernel . 'ViewTemplateLivePreviewAssetsTest.php'],
+  ],
+  'live-preview-import-map-not-sent' => [
+    'description' => 'The live preview sends no import map with its content.',
+    'file' => 'src/Controller/ViewTemplateLivePreviewController.php',
+    'find' => '\'importMap\' => self::importMapFrom($build[\'#attached\'] ?? []) ?: new \\stdClass(),',
+    'replace' => '\'importMap\' => new \\stdClass(),',
+    'tests' => [$kernel . 'ViewTemplateLivePreviewAssetsTest.php'],
+  ],
+  'live-preview-script-options-lost' => [
+    'description' => 'The live preview sends scripts without their module type.',
+    'file' => 'src/Controller/ViewTemplateLivePreviewController.php',
+    'find' => '\'scriptOptions\' => $this->options(\\array_merge($header_js, $footer_js), TRUE) ?: new \\stdClass(),',
+    'replace' => '\'scriptOptions\' => new \\stdClass(),',
+    'tests' => [$kernel . 'ViewTemplateLivePreviewAssetsTest.php'],
+  ],
 ];

@@ -44,6 +44,8 @@
       notice.setAttribute('role', 'alert');
       live.parentNode.insertBefore(notice, live);
     }
+    // Rebuilding the notice would drop focus from its button.
+    var hadFocus = notice.contains(document.activeElement);
     var status = failure && failure.status ? failure.status : 0;
     var reason;
     var advice = Drupal.t('Check the view for errors, then try again.');
@@ -61,6 +63,26 @@
       reason = Drupal.t('The server could not be reached.');
     }
     notice.textContent = Drupal.t('The preview could not load this view.') + ' ' + reason + ' ' + advice;
+    // Nothing is shown until a first load works, and nothing else would try it
+    // again: a pager or filter does not exist yet.
+    if (pending) {
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'cvt-preview-retry';
+      retry.textContent = Drupal.t('Try again');
+      retry.addEventListener('click', function () {
+        // Something to see while it runs, and no second click meanwhile.
+        retry.disabled = true;
+        retry.textContent = Drupal.t('Loading…');
+        notice.setAttribute('aria-busy', 'true');
+        load('');
+      });
+      notice.appendChild(retry);
+      if (hadFocus) {
+        retry.focus();
+      }
+    }
+    notice.removeAttribute('aria-busy');
     notice.hidden = false;
   }
 
@@ -148,6 +170,10 @@
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = url;
+      var style = (result.styleOptions || {})[url];
+      if (style && style.media) {
+        link.media = style.media;
+      }
       waits.push(new Promise(function (resolve) {
         link.onload = resolve;
         link.onerror = resolve;
@@ -161,6 +187,19 @@
       var script = document.createElement('script');
       script.src = url;
       script.async = false;
+      // As the page declared it: a module is not a classic script.
+      var options = (result.scriptOptions || {})[url] || {};
+      Object.keys(options).forEach(function (name) {
+        if (options[name] === true) {
+          script[name] = true;
+        }
+        else {
+          script.setAttribute(name, options[name]);
+        }
+      });
+      if (options.type) {
+        script.type = options.type;
+      }
       waits.push(new Promise(function (resolve) {
         script.onload = resolve;
         script.onerror = resolve;
@@ -301,9 +340,19 @@
         if (pending) {
           pending = false;
           if (result.unavailable) {
-            // Nothing to show: the placeholders and the reason stay.
+            // Nothing to show: the placeholders and the reason stay, and an
+            // error from an earlier try does not.
+            var retried = notice && notice.contains(document.activeElement);
+            clearError();
             if (hint) {
               hint.hidden = false;
+              if (Drupal.announce) {
+                Drupal.announce(hint.textContent);
+              }
+              if (retried) {
+                hint.setAttribute('tabindex', '-1');
+                hint.focus({ preventScroll: true });
+              }
             }
             return null;
           }
@@ -318,9 +367,15 @@
         return loadAssets(result).then(function () {
           var settings = window.drupalSettings;
           var focus = rememberFocus();
+          var fromNotice = notice && notice.contains(document.activeElement);
           detachFromLive(settings);
           live.innerHTML = result.html;
           clearError();
+          if (fromNotice) {
+            // The notice, and the button that had focus in it, are gone.
+            live.setAttribute('tabindex', '-1');
+            live.focus({ preventScroll: true });
+          }
           attachToLive(settings);
           restoreFocus(focus);
           if (Drupal.announce && !initial) {
