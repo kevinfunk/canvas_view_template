@@ -275,4 +275,25 @@ return [
     'replace' => '\'scriptOptions\' => new \\stdClass(),',
     'tests' => [$kernel . 'ViewTemplateLivePreviewAssetsTest.php'],
   ],
+  'delete-lock-reason-shared-between-users' => [
+    'description' => 'The delete lock\'s reason is cached for every user alike.',
+    'file' => 'src/Entity/ViewTemplateAccessControlHandler.php',
+    'find' => '->cachePerUser()',
+    'replace' => '',
+    'tests' => [$kernel . 'ViewTemplatePanelBackendTest.php'],
+  ],
+  'duplicate-response-cacheable' => [
+    'description' => 'The duplicate response can be cached.',
+    'file' => 'src/Controller/ViewTemplateDuplicateController.php',
+    'find' => '$response->headers->set(\'Cache-Control\', \'no-store, private\');',
+    'replace' => '',
+    'tests' => [$kernel . 'ViewTemplatePanelBackendTest.php'],
+  ],
+  'duplicate-loses-status' => [
+    'description' => 'Duplicating a disabled template gives an enabled copy.',
+    'file' => 'src/Controller/ViewTemplateDuplicateController.php',
+    'find' => '\'status\' => $source->status(),',
+    'replace' => '',
+    'tests' => [$kernel . 'ViewTemplatePanelBackendTest.php'],
+  ],
 ];

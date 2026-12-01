@@ -81,8 +81,9 @@ final class ViewTemplateAccessControlHandler extends CanvasConfigEntityAccessCon
       'This view template is used by @displays. Choose another template in their Format settings first.',
       ['@displays' => \implode(', ', $labels)],
     )))
-      ->addCacheContexts(['user.permissions'])
-      ->cachePerPermissions()
+      // Which displays this account can see depends on each View's own access
+      // rule, which can look at roles or anything else about the user.
+      ->cachePerUser()
       ->addCacheableDependency($entity)
       ->addCacheTags($views_list_tags);
   }

@@ -14,13 +14,16 @@ export const closeMenu = ({ restoreFocus = false } = {}) => {
   }
   const { menu, button, row } = openMenu;
   openMenu = null;
+  // Focus inside the menu would drop to the page when it is removed, whatever
+  // closed it (a scroll, a resize), so it goes back to the button.
+  const hadFocus = menu.contains(hostDocument.activeElement);
   menu.remove();
   button.setAttribute('aria-expanded', 'false');
   row.classList.remove('node--menu-open');
   hostDocument.removeEventListener('mousedown', onHostPointer, true);
   hostDocument.removeEventListener('keydown', onHostKeydown, true);
   window.removeEventListener('resize', onResize);
-  if (restoreFocus) {
+  if (restoreFocus || hadFocus) {
     focusTrigger(button);
   }
 };

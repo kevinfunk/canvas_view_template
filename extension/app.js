@@ -57,7 +57,7 @@ const usedBy = async (template) => {
     const body = await getJson(`${base}/canvas-view-template/usage/${encodeURIComponent(template.id)}`);
     return body.displays.map((display) => display.label);
   } catch {
-    return [];
+    return null;
   }
 };
 
@@ -119,8 +119,8 @@ const render = () => {
   els.loading.hidden = true;
   els.empty.hidden = allTemplates.length > 0;
   els.noMatch.hidden = shown.length > 0 || allTemplates.length === 0;
-  if (query && !els.noMatch.hidden) {
-    announce(els.noMatch.textContent);
+  if (query) {
+    announce(shown.length === 0 ? els.noMatch.textContent : shown.length === 1 ? t('1 view template.') : t('@count view templates.', { count: shown.length }));
   }
 };
 els.search.addEventListener('input', render);
@@ -170,9 +170,11 @@ const refreshIfIdle = () => {
   }
 };
 document.addEventListener('visibilitychange', refreshIfIdle);
-els.retry.addEventListener('click', () => {
+els.retry.addEventListener('click', async () => {
   els.loading.hidden = false;
-  load();
+  await load();
+  // The button was hidden while loading, which dropped focus to the page.
+  (els.toolbar.hidden ? els.retry : els.search).focus();
 });
 
 // Stands in for confirm(), which the sandbox blocks.
@@ -183,12 +185,16 @@ const openDeleteDialog = async (template, trigger) => {
     return;
   }
   deleteOpening = true;
+  announce(t('Checking which views use "@name"…', { name: template.label || template.id }));
   let views;
   try {
     views = await usedBy(template);
   } finally {
     deleteOpening = false;
   }
+  // A failed lookup is not "not in use": say so, the server still refuses.
+  const unchecked = views === null;
+  views = views ?? [];
   if (openDialogs.size) {
     return;
   }
@@ -211,7 +217,8 @@ const openDeleteDialog = async (template, trigger) => {
   }
   showDialog({
     title: t('Delete template'),
-    message: t('Are you sure you want to delete "@name"? This action cannot be undone.', { name }),
+    message: t('Are you sure you want to delete "@name"? This action cannot be undone.', { name })
+      + (unchecked ? ` ${t('Which views use it could not be checked. A template that a view uses cannot be deleted.')}` : ''),
     confirmLabel: t('Delete'),
     confirmClass: 'danger',
     cancelClass: 'outline',
@@ -223,7 +230,10 @@ const openDeleteDialog = async (template, trigger) => {
       } catch (failure) {
         throw new Error(t('Could not delete "@name": @error', { name, error: failure.message }));
       }
-      await load({ announceCount: false });
+      // Gone from the list at once, so a failed reload cannot leave it there.
+      allTemplates = allTemplates.filter((item) => item.id !== template.id);
+      render();
+      await load({ announceCount: false, background: true });
       announce(t('Deleted "@name".', { name }));
     },
   });
@@ -342,6 +352,4 @@ const start = async () => {
   els.search.placeholder = t('Search…');
   load();
 };
-start();
-
 start();

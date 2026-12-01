@@ -12,6 +12,8 @@ use Drupal\canvas_view_template\Entity\ViewTemplateAccessControlHandler;
 use Drupal\canvas_view_template\Plugin\Canvas\ComponentSource\ViewTemplatePlaceholder;
 use Drupal\canvas_view_template\Plugin\views\style\ViewTemplateStyle;
 use Drupal\canvas_view_template\ViewTemplateUsage;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Tests\canvas\Kernel\CanvasKernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\views\Entity\View;
@@ -109,15 +111,31 @@ final class ViewTemplatePanelBackendTest extends ViewTemplateKernelTestBase {
     $result = $used->access('delete', $visitor, TRUE);
     self::assertFalse($result->isAllowed());
     self::assertStringNotContainsString('First view', (string) $result->getReason());
+    self::assertContains('user.permissions', self::contexts($result), 'What the visitor sees depends on their permissions.');
 
     $result = $used->access('delete', $admin, TRUE);
     self::assertTrue($result->isForbidden());
     self::assertStringContainsString('First view: page_1, Second view: page_1', (string) $result->getReason());
     self::assertContains($views_list_tag, $result->getCacheTags());
+    // The names depend on which Views this user may see, not on permissions
+    // alone.
+    self::assertContains('user', self::contexts($result));
 
     $result = $unused->access('delete', $admin, TRUE);
     self::assertTrue($result->isAllowed());
     self::assertContains($views_list_tag, $result->getCacheTags());
+    self::assertContains('user.permissions', self::contexts($result));
+  }
+
+  /**
+   * The cache contexts of an access result.
+   *
+   * @return list<string>
+   *   The contexts.
+   */
+  private static function contexts(AccessResultInterface $result): array {
+    self::assertInstanceOf(CacheableDependencyInterface::class, $result);
+    return $result->getCacheContexts();
   }
 
   /**
@@ -226,6 +244,7 @@ final class ViewTemplatePanelBackendTest extends ViewTemplateKernelTestBase {
 
     $response = $controller->duplicate($original, $send(['id' => 'used_copy', 'label' => ' Used copy ']));
     self::assertSame(201, $response->getStatusCode());
+    self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     self::assertSame(['id' => 'used_copy', 'label' => 'Used copy'], \json_decode((string) $response->getContent(), TRUE));
     $copy = ViewTemplate::load('used_copy');
     self::assertNotNull($copy);
@@ -244,6 +263,51 @@ final class ViewTemplatePanelBackendTest extends ViewTemplateKernelTestBase {
       self::assertSame(422, $controller->duplicate($original, $send($body))->getStatusCode(), (string) \json_encode($body));
     }
     self::assertNull(ViewTemplate::load('fine'));
+  }
+
+  /**
+   * A copy is as enabled as the template it was made from.
+   */
+  public function testDuplicateKeepsTheStatus(): void {
+    $original = ViewTemplate::load('used');
+    $original->setStatus(FALSE)->save();
+    $controller = ViewTemplateDuplicateController::create($this->container);
+    $body = (string) \json_encode(['id' => 'off_copy', 'label' => 'Off copy']);
+    $request = Request::create('/', 'POST', [], [], [], [], $body);
+
+    self::assertSame(201, $controller->duplicate($original, $request)->getStatusCode());
+    self::assertFalse(ViewTemplate::load('off_copy')->status());
+  }
+
+  /**
+   * Odd request bodies get a 422 and make nothing; the limits are exact.
+   */
+  public function testDuplicateReadsOddRequestBodies(): void {
+    $original = ViewTemplate::load('used');
+    $controller = ViewTemplateDuplicateController::create($this->container);
+    $post = static fn (string $content): Request => Request::create('/', 'POST', [], [], [], [], $content);
+
+    $bad = [
+      'not JSON' => 'this is not json',
+      'JSON that is not an object' => '"text"',
+      'an id that is not a string' => (string) \json_encode(['id' => 123, 'label' => 'X']),
+      'a label that is not a string' => (string) \json_encode(['id' => 'fine', 'label' => ['X']]),
+      'no id' => (string) \json_encode(['label' => 'X']),
+      'an id one character too long' => (string) \json_encode(['id' => \str_repeat('a', 65), 'label' => 'X']),
+    ];
+    foreach ($bad as $what => $content) {
+      self::assertSame(422, $controller->duplicate($original, $post($content))->getStatusCode(), $what);
+    }
+    self::assertNull(ViewTemplate::load('fine'));
+
+    // The longest id is accepted, and spaces around an id are not part of it.
+    $longest = \str_repeat('b', 64);
+    $body = (string) \json_encode(['id' => $longest, 'label' => 'Long']);
+    self::assertSame(201, $controller->duplicate($original, $post($body))->getStatusCode());
+    self::assertNotNull(ViewTemplate::load($longest));
+    $body = (string) \json_encode(['id' => '  padded  ', 'label' => 'Padded']);
+    self::assertSame(201, $controller->duplicate($original, $post($body))->getStatusCode());
+    self::assertNotNull(ViewTemplate::load('padded'));
   }
 
   /**

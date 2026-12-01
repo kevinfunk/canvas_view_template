@@ -20,6 +20,13 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class ViewTemplateDuplicateController extends ControllerBase {
 
+  /**
+   * What a template's machine name may look like.
+   *
+   * The panel checks the same pattern before it asks (extension/names.js).
+   */
+  public const string MACHINE_NAME_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/';
+
   public function __construct(
     private readonly ViewTemplateDrafts $drafts,
   ) {}
@@ -45,7 +52,7 @@ final class ViewTemplateDuplicateController extends ControllerBase {
     if ($label === '') {
       return self::failure((string) $this->t('Enter a label.'), 422);
     }
-    if (\preg_match('/^[a-z][a-z0-9_]{0,63}$/', $id) !== 1) {
+    if (\preg_match(self::MACHINE_NAME_PATTERN, $id) !== 1) {
       return self::failure((string) $this->t('The machine name must start with a letter and use only lowercase letters, numbers and underscores.'), 422);
     }
     if ($this->entityTypeManager()->getStorage(ViewTemplate::ENTITY_TYPE_ID)->load($id) !== NULL) {
@@ -57,6 +64,7 @@ final class ViewTemplateDuplicateController extends ControllerBase {
       'id' => $id,
       'label' => $label,
       'description' => $source->get('description'),
+      'status' => $source->status(),
       'component_tree' => $source->getComponentTree()->getValue(),
     ]);
     // Canvas only validates a tree when it is published, and a draft may not

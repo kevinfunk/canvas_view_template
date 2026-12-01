@@ -51,3 +51,4 @@ node tests:
     - node tests/js/style-options.test.js
     - node tests/js/panel.test.mjs
     - node tests/js/panel-smoke.test.mjs
+    - node tests/js/dialog.test.mjs

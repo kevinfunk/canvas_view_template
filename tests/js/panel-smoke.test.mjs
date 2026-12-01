@@ -65,7 +65,10 @@ globalThis.fetch = async (url) => {
 };
 
 await import('../../extension/app.js');
-await new Promise((resolve) => setTimeout(resolve, 200));
+// Until the list is drawn, not for a fixed time that a slow machine could miss.
+for (let waited = 0; rows.length < 3 && waited < 5000; waited += 20) {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
 
 try {
   assert.deepStrictEqual(errors, [], 'The panel reported an error.');

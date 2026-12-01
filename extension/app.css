@@ -152,7 +152,7 @@ button, input { font: inherit; color: inherit; }
   border: 0;
   border-radius: var(--radius-3);
   background: var(--blue-3);
-  color: var(--blue-11);
+  color: var(--blue-12);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;

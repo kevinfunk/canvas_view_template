@@ -40,6 +40,10 @@ export const showDialog = (options) => {
       caption.append(' ', make('em', '', { textContent: t('(optional)') }));
     }
     const input = make('input', '', { type: 'text', autocomplete: 'off', value: field.value ?? '' });
+    if (!field.optional) {
+      input.required = true;
+      input.setAttribute('aria-required', 'true');
+    }
     input.addEventListener('input', () => options.onInput?.(field.key, input.value, inputs));
     inputs[field.key] = input;
     label.append(caption, input);
@@ -106,6 +110,7 @@ export const showDialog = (options) => {
       box.focus();
     }
     confirm.disabled = true;
+    cancel.disabled = true;
     const confirmText = confirm.textContent;
     confirm.textContent = t('Working…');
     box.setAttribute('aria-busy', 'true');
@@ -117,6 +122,7 @@ export const showDialog = (options) => {
     } catch (failure) {
       busy = false;
       confirm.disabled = false;
+      cancel.disabled = false;
       confirm.textContent = confirmText;
       box.removeAttribute('aria-busy');
       dialog.setError(failure.message, failure.field);
@@ -162,7 +168,8 @@ export const showDialog = (options) => {
   cancel.addEventListener('click', () => close());
   confirm.addEventListener('click', submit);
   overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) {
+    // A click beside a form must not throw away what was typed in it.
+    if (event.target === overlay && !Object.keys(inputs).length) {
       close();
     }
   });

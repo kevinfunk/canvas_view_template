@@ -67,7 +67,7 @@
   font-size: 12px;
   box-shadow: inset 0 0 0 1px var(--cvt-slate-7);
 }
-.cvt-field input:focus { outline: 2px solid var(--cvt-blue-8); outline-offset: -1px; }
+.cvt-field input:focus { outline: 2px solid var(--cvt-blue-9); outline-offset: -1px; }
 .cvt-field input[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--cvt-red-11); }
 .cvt-button:focus-visible { outline: 2px solid var(--cvt-blue-8); outline-offset: 1px; }
 
